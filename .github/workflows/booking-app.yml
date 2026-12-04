@@ -18,6 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.0'
@@ -38,6 +42,7 @@ jobs:
         with:
           flutter-version: '3.35.0'
           channel: stable
+      - run: flutter create . --platforms web
       - run: flutter pub get
       - run: flutter build web --release -t lib/main_booking.dart
       - uses: actions/upload-artifact@v4
@@ -54,6 +59,7 @@ jobs:
         with:
           flutter-version: '3.35.0'
           channel: stable
+      - run: flutter create . --platforms ios
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign -t lib/main_booking.dart
       - uses: actions/upload-artifact@v4
