@@ -1,0 +1,63 @@
+name: FNS Booking App Build
+
+on:
+  push:
+    branches: [booking-app]
+    paths:
+      - 'lib/main_booking.dart'
+      - '.github/workflows/booking-app.yml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build apk --release -t lib/main_booking.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FNS-BOOKING-ANDROID-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build web --release -t lib/main_booking.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FNS-BOOKING-WEBSITE
+          path: build/web
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign -t lib/main_booking.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FNS-BOOKING-IOS-UNSIGNED
+          path: build/ios/iphoneos/Runner.app
+          if-no-files-found: error
