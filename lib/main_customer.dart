@@ -654,7 +654,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
       title: const Text('FNS TRADERS - INVOICE'),
       content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Center(child: Image.asset('fns_logo.png', height: 65, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('FNS TRADERS', style: TextStyle(fontWeight: FontWeight.bold)))),
+          Center(child: Image.asset('fns_logo.webp', height: 65, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('FNS TRADERS', style: TextStyle(fontWeight: FontWeight.bold)))),
           const Center(child: Text('BABA FALAK NAZ & SONS TRADERS')),
           const Center(child: Text('Plot No. A-46, Sector 8/A, Bilal Colony, K.I.A Karachi', textAlign: TextAlign.center)),
           const Divider(),
