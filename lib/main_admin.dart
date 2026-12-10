@@ -62,7 +62,13 @@ class AdminAuthGate extends StatelessWidget {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
-      if (snapshot.hasData) return AdminScreen();
+      if (snapshot.hasData) {
+        // Match the administrator identity enforced by firestore.rules.
+        if (snapshot.data?.email == 'customer_3343738405@fns.com') {
+          return AdminScreen();
+        }
+        return const AdminAccessDeniedScreen();
+      }
       return const AdminLoginScreen();
     },
   );
@@ -123,5 +129,37 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         ]),
       ),
     )),
+  );
+}
+
+
+class AdminAccessDeniedScreen extends StatelessWidget {
+  const AdminAccessDeniedScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('FNS TRADERS — Admin')),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, color: Colors.red, size: 64),
+            const SizedBox(height: 16),
+            const Text(
+              'Admin access sirf authorized account ke liye hai.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async => FirebaseAuth.instance.signOut(),
+              child: const Text('Logout'),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
