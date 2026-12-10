@@ -21,13 +21,13 @@
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial;text-align:center;margin:0;min-height:100vh;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#222}
-.slideshow{position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center 38%;background-repeat:no-repeat;animation:photoShow 16s infinite}
-.slideshow:after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14)}
+.slideshow{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center 32%;background-repeat:no-repeat;animation:photoShow 16s infinite}
+.slideshow:after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.04)}
 @keyframes photoShow{0%,29%{background-image:url('fns-slide1.jpg')}33%,62%{background-image:url('fns-slide2.jpg')}66%,95%{background-image:url('fns-slide3.jpg')}100%{background-image:url('fns-slide1.jpg')}}
-.card{background:rgba(255,255,255,.90);max-width:460px;width:100%;margin:auto;padding:22px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-img{display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:0 auto 10px}
+.card{background:rgba(255,255,255,.90);max-width:390px;width:100%;margin:auto;padding:16px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+img{display:block;width:100%;max-width:350px;height:auto;border-radius:12px;margin:0 auto 8px}
 .btn{display:block;background:#000;color:white;padding:16px;border-radius:12px;text-decoration:none;font-weight:bold;font-size:18px;margin-top:20px}
-h1{margin:9px 0 4px 0}\n@media(max-width:600px){body{padding:12px}.card{max-width:390px;padding:17px 15px}.card img{max-width:360px;margin-bottom:7px}.card h1{font-size:26px}.card p{font-size:14px;margin:9px 0}.btn{padding:12px;font-size:16px;margin-top:12px}}
+h1{margin:7px 0 3px 0}\nmain.card{position:relative;z-index:1}\n@media(max-width:600px){body{padding:10px}.card{max-width:360px;padding:14px 12px}.card img{max-width:330px}.card h1{font-size:24px}.card p{font-size:13px;margin:7px 0}.btn{padding:11px;font-size:15px;margin-top:10px}}\n@media(max-width:600px){body{padding:12px}.card{max-width:390px;padding:17px 15px}.card img{max-width:360px;margin-bottom:7px}.card h1{font-size:26px}.card p{font-size:14px;margin:9px 0}.btn{padding:12px;font-size:16px;margin-top:12px}}
 </style>
 <link rel="icon" type="image/webp" href="fns_logo.webp">
 <link rel="apple-touch-icon" href="fns_logo.webp">
