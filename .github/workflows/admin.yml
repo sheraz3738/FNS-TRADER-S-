@@ -119,6 +119,20 @@ jobs:
           grep -q '^android.enableJetifier=' android/gradle.properties || echo 'android.enableJetifier=true' >> android/gradle.properties
           sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS Admin"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Set Admin 3D launcher icon
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          source = Image.open("file_000000009ff882119bef74ca5a334198.png").convert("RGBA")
+          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              folder = Path(f"android/app/src/main/res/mipmap-{density}")
+              folder.mkdir(parents=True, exist_ok=True)
+              ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS).save(folder/"ic_launcher.png", optimize=True)
+          print("Admin 3D launcher icon installed")
+          PY
+
       - name: Convert uploaded logo to required PNG asset
         run: |
           python3 -m pip install --quiet Pillow
