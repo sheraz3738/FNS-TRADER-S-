@@ -1,4 +1,4 @@
-name: Build and Publish FNS Customer Web App
+name: Build and Publish FNS Customer and Admin Web Apps
 
 on:
   workflow_dispatch:
@@ -39,19 +39,16 @@ jobs:
       - name: Build Customer Web App
         run: flutter build web --release --target lib/main_customer.dart --base-href /FNS-TRADER-S-/customer/
 
-      - name: Save Customer Web build
-        run: cp -R build/web /tmp/fns-customer-web
-
-      - name: Build Admin Web App
+      - name: Build Admin Web Panel
         run: flutter build web --release --target lib/main_admin.dart --base-href /FNS-TRADER-S-/admin/
 
       - name: Prepare GitHub Pages site
         run: |
           set -e
-          mkdir -p public/customer
-          cp -R /tmp/fns-customer-web/. public/customer/
-          mkdir -p public/admin
+          mkdir -p public/customer public/admin
           cp -R build/web/. public/admin/
+          flutter build web --release --target lib/main_customer.dart --base-href /FNS-TRADER-S-/customer/
+          cp -R build/web/. public/customer/
           cp index.html public/index.html
           cp fns_logo.webp public/fns_logo.webp
           if [ -f fns-slide1.jpg ]; then cp fns-slide1.jpg public/fns-slide1.jpg; fi
