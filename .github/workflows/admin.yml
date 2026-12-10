@@ -119,6 +119,16 @@ jobs:
           grep -q '^android.enableJetifier=' android/gradle.properties || echo 'android.enableJetifier=true' >> android/gradle.properties
           sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS Admin"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Convert uploaded logo to required PNG asset
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          image = Image.open("IMG-20261210-WA0598.jpg").convert("RGBA")
+          image.save("fns_logo.png", format="PNG", optimize=True)
+          print("Created fns_logo.png from the newly uploaded logo")
+          PY
+
       - name: Check required files
         run: |
           test -f pubspec.yaml
