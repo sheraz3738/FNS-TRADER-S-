@@ -79,6 +79,20 @@ jobs:
       - name: Set app name
         run: sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Set Customer 3D launcher icon
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          source = Image.open("file_0000000063fc821194abfcc504bc91f9.png").convert("RGBA")
+          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              folder = Path(f"android/app/src/main/res/mipmap-{density}")
+              folder.mkdir(parents=True, exist_ok=True)
+              ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS).save(folder/"ic_launcher.png", optimize=True)
+          print("Customer 3D launcher icon installed")
+          PY
+
       - name: Convert uploaded logo to required PNG asset
         run: |
           python3 -m pip install --quiet Pillow
