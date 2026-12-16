@@ -118,6 +118,16 @@ jobs:
           grep -q '^android.useAndroidX=' android/gradle.properties || echo 'android.useAndroidX=true' >> android/gradle.properties
           grep -q '^android.enableJetifier=' android/gradle.properties || echo 'android.enableJetifier=true' >> android/gradle.properties
           sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS POS"/' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permission = '<uses-permission android:name="android.permission.INTERNET" />'
+          if permission not in s:
+              pos = s.find(">", s.find("<manifest")) + 1
+              s = s[:pos] + "\n    " + permission + s[pos:]
+          p.write_text(s)
+          PY
 
       - name: Set POS 3D launcher icon
         run: |
