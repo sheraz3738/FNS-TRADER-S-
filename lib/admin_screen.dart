@@ -393,6 +393,107 @@ class _AdminScreenState extends State<AdminScreen> {
     } finally { if (mounted) setState(()=>busy=false); }
   }
 
+
+  Future<void> reprintInvoice(Map<String, dynamic> invoice, {required bool thermal}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final settingsSnap = await FirebaseFirestore.instance.collection('app_settings').doc('business').get();
+      final settings = settingsSnap.data() ?? <String,dynamic>{};
+      final items = ((invoice['items'] as List?) ?? []).map((raw) {
+        final m = Map<String,dynamic>.from(raw as Map);
+        final qty = (m['qty'] ?? m['quantity'] ?? 0) as num;
+        final rate = (m['price'] ?? m['rate'] ?? 0) as num;
+        final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
+        final amount = (m['amount'] ?? qty * (rate - disc)) as num;
+        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt()};
+      }).toList();
+      final subtotalValue = (invoice['subtotal'] ?? 0) as num;
+      final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
+      final billDiscValue = (invoice['discount'] ?? 0) as num;
+      final totalValue = (invoice['total'] ?? 0) as num;
+      final rawDate = invoice['createdAt'];
+      final date = rawDate is Timestamp ? rawDate.toDate() : DateTime.now();
+      final invNo = (invoice['invoiceNo'] ?? '-').toString();
+      if (thermal) {
+        await _printThermalDirect(
+          businessName:(settings['businessName'] ?? 'FNS TRADERS').toString(),
+          legalName:(settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
+          businessAddress:(settings['address'] ?? '').toString(),
+          businessPhone:(settings['phone'] ?? '0334-3738405').toString(),
+          invoiceNo:invNo,date:date,items:items,
+          billSubtotal:subtotalValue.toInt(),itemDiscounts:itemDiscValue.toInt(),
+          billDiscount:billDiscValue.toInt(),total:totalValue.toInt(),
+          customerName:(invoice['customerName'] ?? '').toString(),
+          customerPhone:(invoice['phone'] ?? '').toString(),
+          customerAddress:(invoice['address'] ?? '').toString(),
+        );
+      } else {
+        Uint8List? logoBytes;
+        try { logoBytes=(await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+        final pdf=pw.Document();
+        pdf.addPage(pw.Page(pageFormat:PdfPageFormat.a4,build:(_)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+          if(logoBytes!=null) pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),height:65,fit:pw.BoxFit.contain)),
+          pw.Center(child:pw.Text((settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString())),
+          pw.Text((settings['address'] ?? '').toString()),
+          pw.Text('Phone: \${settings['phone'] ?? '0334-3738405'}'),
+          pw.Divider(),pw.Text('Invoice: $invNo'),pw.Text('Date: \${date.toString().substring(0,16)}'),
+          pw.Text('Customer: \${invoice['customerName'] ?? ''}'),pw.Text('Phone: \${invoice['phone'] ?? ''}'),pw.Text('Address: \${invoice['address'] ?? ''}'),
+          pw.SizedBox(height:8),
+          pw.TableHelper.fromTextArray(
+            headers:['S.No','Item','Qty','Rate','Discount','Total'],
+            data:[for(var i=0;i<items.length;i++) ['[\${i+1}]',items[i]['name'].toString(),items[i]['qty'].toString(),'Rs. \${items[i]['price']}','[Rs. \${items[i]['itemDiscount']}]','Rs. \${items[i]['amount']}']],
+            headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
+          pw.SizedBox(height:8),
+          pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
+            pw.Text('Subtotal: Rs. \${subtotalValue.toInt()}'),pw.Text('Item discount: Rs. \${itemDiscValue.toInt()}'),pw.Text('Bill discount: Rs. \${billDiscValue.toInt()}'),
+            pw.Text('TOTAL: Rs. \${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
+          ])),
+        ])));
+        await Printing.layoutPdf(onLayout:(_) async=>pdf.save());
+      }
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Reprint error: $e')));
+    } finally { if(mounted) setState(()=>busy=false); }
+  }
+
+  Future<void> deleteInvoice(String id) async {
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Delete invoice?'),
+      content:const Text('Invoice history se delete hoga. Inventory stock change nahi hoga.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))],
+    ));
+    if(ok!=true)return;
+    try {
+      await FirebaseFirestore.instance.collection('invoices').doc(id).delete();
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Invoice deleted.')));
+    } catch(e) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete error: $e'))); }
+  }
+
+  Widget invoicesTab()=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+    stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).snapshots(),
+    builder:(context,snap){
+      if(snap.hasError)return Center(child:Text('Invoice history error: \${snap.error}'));
+      if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+      final docs=snap.data!.docs;
+      if(docs.isEmpty)return const Center(child:Text('Abhi koi saved invoice nahi.'));
+      return ListView.builder(padding:const EdgeInsets.all(12),itemCount:docs.length,itemBuilder:(context,index){
+        final d=docs[index];final data=d.data();final stamp=data['createdAt'];
+        final date=stamp is Timestamp?stamp.toDate().toString().substring(0,16):'';
+        return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Invoice #\${data['invoiceNo'] ?? d.id}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+          Text('\${data['customerName'] ?? 'Walk-in'} | $date'),
+          Text('Items: \${(data['items'] as List?)?.length ?? 0} | Total: Rs. \${data['total'] ?? 0}'),
+          Wrap(spacing:8,children:[
+            TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:true),icon:const Icon(Icons.print),label:const Text('Reprint 80mm')),
+            TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:false),icon:const Icon(Icons.picture_as_pdf),label:const Text('Reprint A4')),
+            IconButton(tooltip:'Delete invoice',onPressed:()=>deleteInvoice(d.id),icon:const Icon(Icons.delete_outline,color:Colors.red)),
+          ]),
+        ])));
+      });
+    },
+  );
+
   Future<void> backup() async {
     setState(()=>busy=true);
     try {
@@ -1082,7 +1183,7 @@ class _AdminScreenState extends State<AdminScreen> {
     backgroundColor:const Color(0xFFF5F5F5),
     body:SafeArea(child:Column(children:[
       header(),
-      Expanded(child:IndexedStack(index:tab,children:[productsTab(),billingTab(),inventoryTab(),ordersTab(),backupTab(),settingsTab()])),
+      Expanded(child:IndexedStack(index:tab,children:[productsTab(),billingTab(),inventoryTab(),invoicesTab(),ordersTab(),backupTab(),settingsTab()])),
     ])),
     floatingActionButton: tab == 0
       ? FloatingActionButton.extended(
@@ -1095,6 +1196,7 @@ class _AdminScreenState extends State<AdminScreen> {
       NavigationDestination(icon:Icon(Icons.inventory_2),label:'Products'),
       NavigationDestination(icon:Icon(Icons.receipt_long),label:'Billing'),
       NavigationDestination(icon:Icon(Icons.inventory),label:'Inventory'),
+      NavigationDestination(icon:Icon(Icons.receipt_long),label:'Invoices'),
       NavigationDestination(icon:Icon(Icons.shopping_bag),label:'Orders'),
       NavigationDestination(icon:Icon(Icons.backup),label:'Backup'),
       NavigationDestination(icon:Icon(Icons.settings),label:'Settings'),
