@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-admin:
+  build-pos:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -146,7 +146,7 @@ jobs:
       - name: Check required files
         run: |
           test -f pubspec.yaml
-          test -f lib/main_admin.dart
+          test -f lib/main_pos.dart
           test -f lib/admin_screen.dart
           test -f lib/firebase_options.dart
           test -f fns_logo.png
@@ -155,7 +155,7 @@ jobs:
         run: flutter pub get
 
       - name: Build POS APK
-        run: flutter build apk --release --target lib/main_admin.dart
+        run: flutter build apk --release --target lib/main_pos.dart
 
       - name: Sign POS APK for Android installation
         run: |
