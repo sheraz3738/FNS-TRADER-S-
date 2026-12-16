@@ -31,7 +31,8 @@ class _AdminScreenState extends State<AdminScreen> {
   int tab = 0;
   int orderStatusTab = 0;
   String search = '';
-  static const List<String> productCategories = ['Medicines','Syrups','Tablets/Capsules','Syringes','Surgical Items','BP & Sugar','General Items','Medical Equipment','Other Items'];
+  static const List<String> productCategories = ['General Items','Syrup','Tablet','Capsule','Injection','Sachet','Surgical','BP Monitor','Glucometer','Stethoscope','Medical Equipment','Other'];
+  String selectedProductCategory = 'All';
   final ScrollController welcomeController = ScrollController();
   Timer? welcomeTimer;
 
@@ -67,7 +68,7 @@ class _AdminScreenState extends State<AdminScreen> {
     customer.dispose(); phone.dispose(); address.dispose(); discount.dispose(); super.dispose();
   }
 
-  Widget header() => Column(children: [
+  Widget header() => StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: FirebaseFirestore.instance.collection('app_settings').doc('business').snapshots(), builder: (context, snap) { final logoUrl=(snap.data?.data()?['logoUrl'] ?? '').toString(); return Column(children: [
     Container(height:44,width:double.infinity,color:Colors.blue.shade800,
       child:ListView(controller:welcomeController,scrollDirection:Axis.horizontal,physics:const NeverScrollableScrollPhysics(),children:const [
         Center(child:Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
@@ -79,10 +80,9 @@ class _AdminScreenState extends State<AdminScreen> {
         style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold))),
     Card(margin:const EdgeInsets.all(10),elevation:4,clipBehavior:Clip.antiAlias,
       child:SizedBox(width:double.infinity,height:180,child:Padding(padding:const EdgeInsets.all(6),
-        child:Image.asset('fns_logo.png',fit:BoxFit.contain,
-          errorBuilder:(context,error,stackTrace)=>const Center(child:Text('FNS TRADERS',
-            style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:Colors.blue))))))),
-  ]);
+        child: logoUrl.isNotEmpty ? Image.network(logoUrl,fit:BoxFit.contain,errorBuilder:(context,error,stackTrace)=>Image.asset('fns_logo.png',fit:BoxFit.contain)) : Image.asset('fns_logo.png',fit:BoxFit.contain,
+          errorBuilder:(context,error,stackTrace)=>const Center(child:Text('FNS TRADERS',style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:Colors.blue))))))),
+  ]); });
 
   Future<void> productForm({String? id, Map<String,dynamic>? data}) async {
     final name = TextEditingController(text: data?['name']?.toString() ?? '');
@@ -209,6 +209,7 @@ class _AdminScreenState extends State<AdminScreen> {
     required int itemDiscounts,
     required int billDiscount,
     required int total,
+    String logoUrl = '',
     String customerName = '',
     String customerPhone = '',
     String customerAddress = '',
@@ -272,8 +273,9 @@ class _AdminScreenState extends State<AdminScreen> {
       final bytes = <int>[];
       bytes.addAll(generator.reset());
       try {
-        final logoData = await rootBundle.load('fns_logo.png');
-        final decodedLogo = img.decodeImage(logoData.buffer.asUint8List());
+        Uint8List logoBytes;
+        if (logoUrl.isNotEmpty) { logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0); } else { logoBytes = (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); }
+        final decodedLogo = img.decodeImage(logoBytes);
         if (decodedLogo != null) {
           bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 300), align: PosAlign.center));
           bytes.addAll(generator.feed(1));
@@ -332,6 +334,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final legalName = (business['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString();
     final businessAddress = (business['address'] ?? 'Plot No. A-46, Sector 8/A, Bilal Colony, K.I.A Karachi').toString();
     final businessPhone = (business['phone'] ?? '0334-3738405').toString();
+    final logoUrl = (business['logoUrl'] ?? '').toString();
     final tagline = (business['tagline'] ?? 'We Believe in Truth in Business').toString();
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
@@ -352,7 +355,7 @@ class _AdminScreenState extends State<AdminScreen> {
         'createdAt':FieldValue.serverTimestamp(),
       });
       Uint8List? logoBytes;
-      try { logoBytes = (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+      try { logoBytes = logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: thermal ? const PdfPageFormat(80*PdfPageFormat.mm, 250*PdfPageFormat.mm, marginAll: 5) : PdfPageFormat.a4,
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -375,6 +378,7 @@ class _AdminScreenState extends State<AdminScreen> {
           legalName: legalName,
           businessAddress: businessAddress,
           businessPhone: businessPhone,
+          logoUrl: logoUrl,
           invoiceNo: invNo,
           date: now,
           items: items,
@@ -400,6 +404,7 @@ class _AdminScreenState extends State<AdminScreen> {
     try {
       final settingsSnap = await FirebaseFirestore.instance.collection('app_settings').doc('business').get();
       final settings = settingsSnap.data() ?? <String,dynamic>{};
+      final logoUrl = (settings['logoUrl'] ?? '').toString();
       final items = ((invoice['items'] as List?) ?? []).map((raw) {
         final m = Map<String,dynamic>.from(raw as Map);
         final qty = (m['qty'] ?? m['quantity'] ?? 0) as num;
@@ -421,6 +426,7 @@ class _AdminScreenState extends State<AdminScreen> {
           legalName:(settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
           businessAddress:(settings['address'] ?? '').toString(),
           businessPhone:(settings['phone'] ?? '0334-3738405').toString(),
+          logoUrl:logoUrl,
           invoiceNo:invNo,date:date,items:items,
           billSubtotal:subtotalValue.toInt(),itemDiscounts:itemDiscValue.toInt(),
           billDiscount:billDiscValue.toInt(),total:totalValue.toInt(),
@@ -430,7 +436,7 @@ class _AdminScreenState extends State<AdminScreen> {
         );
       } else {
         Uint8List? logoBytes;
-        try { logoBytes=(await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+        try { logoBytes=logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
         final pdf=pw.Document();
         pdf.addPage(pw.Page(pageFormat:PdfPageFormat.a4,build:(_)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
           if(logoBytes!=null) pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),height:65,fit:pw.BoxFit.contain)),
@@ -524,6 +530,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     ),
+    SizedBox(height:48,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:['All',...productCategories].map((category)=>Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(category),selected:selectedProductCategory==category,onSelected:(_)=>setState(()=>selectedProductCategory=category))).toList())),
     Expanded(
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('products').orderBy('name').snapshots(),
@@ -531,7 +538,8 @@ class _AdminScreenState extends State<AdminScreen> {
           if (snap.hasError) return Center(child: Text('Products load error: ${snap.error}'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final docs = snap.data!.docs.where((d) =>
-            (d.data()['name'] ?? '').toString().toLowerCase().contains(search.toLowerCase())).toList();
+            (d.data()['name'] ?? '').toString().toLowerCase().contains(search.toLowerCase()) &&
+            (selectedProductCategory == 'All' || (d.data()['category'] ?? 'Other').toString() == selectedProductCategory)).toList();
           if (docs.isEmpty) return const Center(child: Text('Abhi products nahi hain. + button se add karein.'));
           return ListView.builder(
             itemCount: docs.length,
@@ -1114,10 +1122,15 @@ class _AdminScreenState extends State<AdminScreen> {
     final taglineCtrl = TextEditingController(text: (current['tagline'] ?? 'We Believe in Truth in Business').toString());
     final expiryCtrl = TextEditingController(text: (current['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString());
     final footerCtrl = TextEditingController(text: (current['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString());
+    String? logoUrl = (current['logoUrl'] ?? '').toString().isEmpty ? null : current['logoUrl'].toString();
+    Uint8List? logoBytes;
     bool saving = false;
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx,setD)=>AlertDialog(
       title: const Text('Edit Business Settings'),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min,children:[
+        if (logoBytes != null) Image.memory(logoBytes!,height:90,fit:BoxFit.contain) else if (logoUrl != null) Image.network(logoUrl!,height:90,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.store,size:60)) else const Icon(Icons.store,size:60),
+        OutlinedButton.icon(onPressed:saving?null:() async { final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200); if(picked!=null){logoBytes=await picked.readAsBytes();setD((){});} },icon:const Icon(Icons.image),label:const Text('Change business logo')),
+        Text('Apna logo lagayein; isi logo ko invoices aur thermal bills par print kiya jayega.',style:TextStyle(fontSize:12,color:Colors.black54)),
         TextField(controller:nameCtrl,decoration:const InputDecoration(labelText:'Business name')),
         TextField(controller:legalCtrl,decoration:const InputDecoration(labelText:'Registered / full business name')),
         TextField(controller:addressCtrl,maxLines:2,decoration:const InputDecoration(labelText:'Business address')),
@@ -1134,8 +1147,9 @@ class _AdminScreenState extends State<AdminScreen> {
           }
           setD(()=>saving=true);
           try {
+            if(logoBytes!=null){ final logoRef=FirebaseStorage.instance.ref('business_logos/${DateTime.now().millisecondsSinceEpoch}.png'); await logoRef.putData(logoBytes!,SettableMetadata(contentType:'image/png')); logoUrl=await logoRef.getDownloadURL(); }
             await FirebaseFirestore.instance.collection('app_settings').doc('business').set({
-              'businessName':nameCtrl.text.trim(),'legalName':legalCtrl.text.trim(),
+              'businessName':nameCtrl.text.trim(),'legalName':legalCtrl.text.trim(),'logoUrl':logoUrl ?? '',
               'address':addressCtrl.text.trim(),'phone':phoneCtrl.text.trim(),
               'tagline':taglineCtrl.text.trim(),'expiryNote':expiryCtrl.text.trim(),
               'footerNote':footerCtrl.text.trim(),'updatedAt':FieldValue.serverTimestamp(),
