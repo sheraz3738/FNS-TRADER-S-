@@ -209,6 +209,9 @@ class _AdminScreenState extends State<AdminScreen> {
     required int itemDiscounts,
     required int billDiscount,
     required int total,
+    String customerName = '',
+    String customerPhone = '',
+    String customerAddress = '',
   }) async {
     try {
       final enabled = await PrintBluetoothThermal.bluetoothEnabled;
@@ -283,26 +286,28 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('INVOICE: $invoiceNo', styles: const PosStyles(bold: true)));
       bytes.addAll(generator.text('Date: ${date.toString().substring(0, 16)}'));
-      if (customer.text.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${customer.text.trim()}'));
-      if (phone.text.trim().isNotEmpty) bytes.addAll(generator.text('Mobile: ${phone.text.trim()}'));
-      if (address.text.trim().isNotEmpty) bytes.addAll(generator.text('Address: ${address.text.trim()}'));
+      final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
+      final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
+      final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
+      if (printCustomer.isNotEmpty) bytes.addAll(generator.text('Customer: $printCustomer', styles: const PosStyles(fontType: PosFontType.fontB)));
+      if (printPhone.isNotEmpty) bytes.addAll(generator.text('Mobile: $printPhone', styles: const PosStyles(fontType: PosFontType.fontB)));
+      if (printAddress.isNotEmpty) bytes.addAll(generator.text('Address: $printAddress', styles: const PosStyles(fontType: PosFontType.fontB)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('ITEMS', styles: const PosStyles(bold: true)));
+      bytes.addAll(generator.text('S.NO  ITEM', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
       for (var i = 0; i < items.length; i++) {
         final item = items[i];
-        bytes.addAll(generator.text('${i + 1}. ${item['name']}', styles: const PosStyles(bold: true)));
-        bytes.addAll(generator.row([
-          PosColumn(text: '${item['qty']} x ${item['price']}', width: 7),
-          PosColumn(text: 'Rs. ${item['amount']}', width: 5, styles: const PosStyles(align: PosAlign.right)),
-        ]));
+        final qty = (item['qty'] as num?)?.toInt() ?? 0;
+        final rate = (item['price'] as num?)?.toInt() ?? 0;
+        final amount = (item['amount'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        if (itemDiscount > 0) bytes.addAll(generator.text('  Discount/item: Rs. $itemDiscount'));
+        bytes.addAll(generator.text('[${i + 1}] ${item['name']}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('[QTY: $qty] [RATE: $rate] [DISC: $itemDiscount] [TOTAL: $amount]', styles: const PosStyles(fontType: PosFontType.fontB)));
       }
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Subtotal: Rs. $billSubtotal', styles: const PosStyles(align: PosAlign.right)));
       if (itemDiscounts > 0) bytes.addAll(generator.text('Item discount: Rs. $itemDiscounts', styles: const PosStyles(align: PosAlign.right)));
       if (billDiscount > 0) bytes.addAll(generator.text('Bill discount: Rs. $billDiscount', styles: const PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('TOTAL: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true, height: PosTextSize.size2, width: PosTextSize.size2)));
+      bytes.addAll(generator.text('[ GRAND TOTAL: Rs. $total ]', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
       bytes.addAll(generator.feed(3));
       bytes.addAll(generator.text('Thank you for your order!', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.feed(3));
