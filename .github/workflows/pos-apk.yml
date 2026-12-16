@@ -1,0 +1,223 @@
+name: Build FNS TRADERS POS APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+
+      - name: Create Android project files
+        run: |
+          flutter create --platforms=android --org com.fnstraders temp_project
+          rm -rf android
+          cp -r temp_project/android android
+          rm -rf temp_project
+
+      - name: Configure Kotlin plugin
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/settings.gradle")
+          if not p.exists(): p = Path("android/settings.gradle.kts")
+          s = p.read_text()
+          patterns = [
+            r'(id\(["\']org\.jetbrains\.kotlin\.android["\']\)\s+version\s+)["\'][^"\']+["\']',
+            r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+)["\'][^"\']+["\']',
+            r'(id\(["\']org\.jetbrains\.kotlin\.android["\']\s*,\s*version\s*=\s*)["\'][^"\']+["\']'
+          ]
+          for pat in patterns:
+            s, n = re.subn(pat, r'\g<1>"2.3.0"', s)
+            if n: break
+          if not n: raise SystemExit("Could not update Kotlin plugin version")
+          p.write_text(s)
+          PY
+
+      - name: Fix Kotlin compiler options
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          pattern = r'(?ms)^[ \t]*kotlinOptions\s*\{\s*jvmTarget\s*=\s*JavaVersion\.VERSION_(11|17)\.toString\(\)\s*\}\s*'
+          matches = list(re.finditer(pattern, s))
+          if not matches: raise SystemExit("Could not find old kotlinOptions block")
+          targets = [m.group(1) for m in matches]
+          s = re.sub(pattern, "", s)
+          target = "17" if "17" in targets else "11"
+          if re.search(r'(?m)^kotlin\s*\{', s): raise SystemExit("Kotlin block already exists")
+          s += "\n\nkotlin {\n    compilerOptions {\n        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_" + target + ")\n    }\n}\n"
+          p.write_text(s)
+          PY
+
+      - name: Set separate POS application ID
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+            s = p.read_text()
+            s, n1 = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.fnstraders.pos"', s, count=1)
+            s, n2 = re.subn(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.fnstraders.pos"', s, count=1)
+          else:
+            p = Path("android/app/build.gradle")
+            if not p.exists(): raise SystemExit("Android app Gradle file not found")
+            s = p.read_text()
+            s, n1 = re.subn(r'applicationId\s+["\'][^"\']+["\']', 'applicationId "com.fnstraders.pos"', s, count=1)
+            s, n2 = re.subn(r'namespace\s+["\'][^"\']+["\']', 'namespace "com.fnstraders.pos"', s, count=1)
+          if not n1: raise SystemExit("Could not set POS applicationId")
+          if not n2: raise SystemExit("Could not set POS namespace")
+          p.write_text(s)
+          print("POS applicationId and namespace set to com.fnstraders.pos")
+          PY
+
+      - name: Fix MainActivity package for POS app
+        shell: bash
+        run: |
+          set -e
+          SRC=$(find android/app/src/main/kotlin -name MainActivity.kt -o -path '*/java/*/MainActivity.java' | head -n 1)
+          test -n "$SRC"
+          mkdir -p android/app/src/main/kotlin/com/fnstraders/pos
+          cat > android/app/src/main/kotlin/com/fnstraders/pos/MainActivity.kt <<'EOF'
+          package com.fnstraders.pos
+
+          import io.flutter.embedding.android.FlutterActivity
+
+          class MainActivity : FlutterActivity()
+          EOF
+          rm -f "$SRC"
+
+      - name: Configure AndroidX and app label
+        run: |
+          grep -q '^android.useAndroidX=' android/gradle.properties || echo 'android.useAndroidX=true' >> android/gradle.properties
+          grep -q '^android.enableJetifier=' android/gradle.properties || echo 'android.enableJetifier=true' >> android/gradle.properties
+          sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS POS"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Set POS 3D launcher icon
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          source = Image.open("file_0000000063fc821194abfcc504bc91f9.png").convert("RGBA")
+          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              folder = Path(f"android/app/src/main/res/mipmap-{density}")
+              folder.mkdir(parents=True, exist_ok=True)
+              ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS).save(folder/"ic_launcher.png", optimize=True)
+          print("POS 3D launcher icon installed")
+          PY
+
+      - name: Convert uploaded logo to required PNG asset
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          image = Image.open("IMG-20261210-WA0598.jpg").convert("RGBA")
+          image.save("fns_logo.png", format="PNG", optimize=True)
+          print("Created fns_logo.png from the newly uploaded logo")
+          PY
+
+      - name: Check required files
+        run: |
+          test -f pubspec.yaml
+          test -f lib/main_admin.dart
+          test -f lib/admin_screen.dart
+          test -f lib/firebase_options.dart
+          test -f fns_logo.png
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build POS APK
+        run: flutter build apk --release --target lib/main_admin.dart
+
+      - name: Sign POS APK for Android installation
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          KEYSTORE="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ZIPALIGN=$(find "$ANDROID_HOME/build-tools" -type f -name zipalign | sort -V | tail -n 1)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$ZIPALIGN"
+          test -x "$APKSIGNER"
+          "$ZIPALIGN" -f -p 4 "$APK" "$HOME/aligned-pos.apk"
+          mv "$HOME/aligned-pos.apk" "$APK"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          APKANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)
+          if [ -x "$APKANALYZER" ]; then
+            echo "=== APK manifest/package details ==="
+            "$APKANALYZER" manifest application-id "$APK"
+            "$APKANALYZER" manifest min-sdk "$APK"
+            "$APKANALYZER" manifest target-sdk "$APK"
+            "$APKANALYZER" apk summary "$APK"
+          else
+            echo "apkanalyzer not found; using aapt fallback"
+            AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)
+            "$AAPT" dump badging "$APK" | head -n 20
+          fi
+
+      - name: Verify APK is complete and valid
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -s "$APK"
+          ls -lh "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK"
+
+      - name: Upload POS APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FNS-TRADERS-POS-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish uniquely named POS APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          RELEASE_TAG="pos-apk-build-${RUN_NUMBER}"
+          RELEASE_FILE="FNS-TRADERS-POS-${RUN_NUMBER}.apk"
+          cp "$APK" "$RELEASE_FILE"
+          sha256sum "$APK" "$RELEASE_FILE"
+          gh release create "$RELEASE_TAG" "$RELEASE_FILE" \
+            --repo "$GH_REPO" \
+            --title "FNS TRADERS POS APK build ${RUN_NUMBER}" \
+            --notes "Fresh POS APK build. SHA-256 is recorded in the Actions log." \
+            --latest=false
