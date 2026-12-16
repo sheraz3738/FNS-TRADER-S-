@@ -392,7 +392,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
             child: Padding(
               padding: const EdgeInsets.all(4),
               child: Image.asset(
-                'fns_logo.png',
+                'fns_logo.webp',
                 fit: BoxFit.contain,
                 width: double.infinity,
                 height: double.infinity,
