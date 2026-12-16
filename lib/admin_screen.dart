@@ -537,18 +537,18 @@ class _AdminScreenState extends State<AdminScreen> {
           if(logoBytes!=null) pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),height:65,fit:pw.BoxFit.contain)),
           pw.Center(child:pw.Text((settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString())),
           pw.Text((settings['address'] ?? '').toString()),
-          pw.Text('Phone: \${settings['phone'] ?? '0334-3738405'}'),
-          pw.Divider(),pw.Text('Invoice: $invNo'),pw.Text('Date: \${date.toString().substring(0,16)}'),
-          pw.Text('Customer: \${invoice['customerName'] ?? ''}'),pw.Text('Phone: \${invoice['phone'] ?? ''}'),pw.Text('Address: \${invoice['address'] ?? ''}'),
+          pw.Text('Phone: ${settings['phone'] ?? '0334-3738405'}'),
+          pw.Divider(),pw.Text('Invoice: $invNo'),pw.Text('Date: ${date.toString().substring(0,16)}'),
+          pw.Text('Customer: ${invoice['customerName'] ?? ''}'),pw.Text('Phone: ${invoice['phone'] ?? ''}'),pw.Text('Address: ${invoice['address'] ?? ''}'),
           pw.SizedBox(height:8),
           pw.TableHelper.fromTextArray(
             headers:['S.No','Item','Qty','Rate','Discount','Total'],
-            data:[for(var i=0;i<items.length;i++) ['[\${i+1}]',items[i]['name'].toString(),items[i]['qty'].toString(),'Rs. \${items[i]['price']}','[Rs. \${items[i]['itemDiscount']}]','Rs. \${items[i]['amount']}']],
+            data:[for(var i=0;i<items.length;i++) ['[${i+1}]',items[i]['name'].toString(),items[i]['qty'].toString(),'Rs. ${items[i]['price']}','[Rs. ${items[i]['itemDiscount']}]','Rs. ${items[i]['amount']}']],
             headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
-            pw.Text('Subtotal: Rs. \${subtotalValue.toInt()}'),pw.Text('Item discount: Rs. \${itemDiscValue.toInt()}'),pw.Text('Bill discount: Rs. \${billDiscValue.toInt()}'),
-            pw.Text('TOTAL: Rs. \${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
+            pw.Text('Subtotal: Rs. ${subtotalValue.toInt()}'),pw.Text('Item discount: Rs. ${itemDiscValue.toInt()}'),pw.Text('Bill discount: Rs. ${billDiscValue.toInt()}'),
+            pw.Text('TOTAL: Rs. ${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
           ])),
         ])));
         await Printing.layoutPdf(onLayout:(_) async=>pdf.save());
@@ -574,7 +574,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Widget invoicesTab()=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
     stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).snapshots(),
     builder:(context,snap){
-      if(snap.hasError)return Center(child:Text('Invoice history error: \${snap.error}'));
+      if(snap.hasError)return Center(child:Text('Invoice history error: ${snap.error}'));
       if(!snap.hasData)return const Center(child:CircularProgressIndicator());
       final docs=snap.data!.docs;
       if(docs.isEmpty)return const Center(child:Text('Abhi koi saved invoice nahi.'));
@@ -582,9 +582,9 @@ class _AdminScreenState extends State<AdminScreen> {
         final d=docs[index];final data=d.data();final stamp=data['createdAt'];
         final date=stamp is Timestamp?stamp.toDate().toString().substring(0,16):'';
         return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('Invoice #\${data['invoiceNo'] ?? d.id}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
-          Text('\${data['customerName'] ?? 'Walk-in'} | $date'),
-          Text('Items: \${(data['items'] as List?)?.length ?? 0} | Total: Rs. \${data['total'] ?? 0}'),
+          Text('Invoice #${data['invoiceNo'] ?? d.id}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+          Text('${data['customerName'] ?? 'Walk-in'} | $date'),
+          Text('Items: ${(data['items'] as List?)?.length ?? 0} | Total: Rs. ${data['total'] ?? 0}'),
           Wrap(spacing:8,children:[
             TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:true),icon:const Icon(Icons.print),label:const Text('Reprint 80mm')),
             TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:false),icon:const Icon(Icons.picture_as_pdf),label:const Text('Reprint A4')),
@@ -1162,9 +1162,9 @@ class _AdminScreenState extends State<AdminScreen> {
                     return ListTile(
                       contentPadding:EdgeInsets.zero,
                       title:Text((sale['productName'] ?? 'Item').toString()),
-                      subtitle:Text('Qty: \${sale['quantity'] ?? 0} | Rate: Rs. \${sale['rate'] ?? 0} | $date'),
+                      subtitle:Text('Qty: ${sale['quantity'] ?? 0} | Rate: Rs. ${sale['rate'] ?? 0} | $date'),
                       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                        Text('Rs. \${sale['amount'] ?? 0}'),
+                        Text('Rs. ${sale['amount'] ?? 0}'),
                         IconButton(tooltip:'Delete sale and restore stock',icon:const Icon(Icons.delete_outline,color:Colors.red),onPressed:() async {
                           final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
                             title:const Text('Delete this sale?'),
