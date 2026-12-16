@@ -275,7 +275,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final logoData = await rootBundle.load('fns_logo.png');
         final decodedLogo = img.decodeImage(logoData.buffer.asUint8List());
         if (decodedLogo != null) {
-          bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 420), align: PosAlign.center));
+          bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 300), align: PosAlign.center));
           bytes.addAll(generator.feed(1));
         }
       } catch (_) {}
@@ -362,7 +362,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Invoice: $invNo'), pw.Text('Date: ${now.toString().substring(0,16)}'),
           pw.Text('Customer: ${customer.text}'), pw.Text('Phone: ${phone.text}'), pw.Text('Address: ${address.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Disc./item','Amount'], data:[for(int i=0;i<items.length;i++) [ '${i+1}',items[i]['name'].toString(),items[i]['qty'].toString(),'Rs. ${items[i]['price']}','Rs. ${items[i]['itemDiscount']}','Rs. ${items[i]['amount']}']]),
+          pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Discount','Total'], data:[for(int i=0;i<items.length;i++) [ '[${i+1}]','[${items[i]['name']}]','[${items[i]['qty']}]','[Rs. ${items[i]['price']}]','[Rs. ${items[i]['itemDiscount']}]','[Rs. ${items[i]['amount']}]']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('Subtotal: Rs. $subtotal'), pw.Text('Item discounts: Rs. $itemDiscountTotal'), pw.Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}'),
             pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
