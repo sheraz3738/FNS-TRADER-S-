@@ -84,6 +84,101 @@ class _AdminScreenState extends State<AdminScreen> {
           errorBuilder:(context,error,stackTrace)=>const Center(child:Text('FNS TRADERS',style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:Colors.blue))))))),
   ]); });
 
+  Future<void> _loadSavedPrinter() async {
+    final prefs = await SharedPreferences.getInstance();
+    final mac = prefs.getString('fns_pos_printer_mac');
+    final name = prefs.getString('fns_pos_printer_name');
+    if (!mounted) return;
+    setState(() {
+      selectedPrinterMac = mac;
+      selectedPrinterName = name;
+    });
+  }
+
+  Future<void> connectThermalPrinter() async {
+    if (printerConnecting) return;
+    setState(() => printerConnecting = true);
+    try {
+      final enabled = await PrintBluetoothThermal.bluetoothEnabled;
+      if (!enabled) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mobile Bluetooth on karein.')),
+        );
+        return;
+      }
+      final permissionGranted = await PrintBluetoothThermal.isPermissionBluetoothGranted;
+      if (!permissionGranted) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('App ko Nearby devices/Bluetooth permission dein.')),
+        );
+        return;
+      }
+      final paired = await PrintBluetoothThermal.pairedBluetooths;
+      if (paired.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Pehle Android Bluetooth Settings mein M80-LL pair karein.')),
+        );
+        return;
+      }
+      BluetoothInfo? selected;
+      if (selectedPrinterMac != null) {
+        for (final device in paired) {
+          if (device.macAdress == selectedPrinterMac) {
+            selected = device;
+            break;
+          }
+        }
+      }
+      selected ??= await showDialog<BluetoothInfo>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Thermal printer select karein'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: paired.map((device) => ListTile(
+                leading: const Icon(Icons.print),
+                title: Text(device.name),
+                subtitle: Text(device.macAdress),
+                onTap: () => Navigator.pop(dialogContext, device),
+              )).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          ],
+        ),
+      );
+      if (selected == null) return;
+      final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress);
+      if (!connected) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${selected.name} se connection nahi hua.')),
+        );
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('fns_pos_printer_mac', selected.macAdress);
+      await prefs.setString('fns_pos_printer_name', selected.name);
+      if (mounted) {
+        setState(() {
+          selectedPrinterMac = selected!.macAdress;
+          selectedPrinterName = selected!.name;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${selected.name} connect ho gaya.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Printer connection error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => printerConnecting = false);
+    }
+  }
+
   Future<void> productForm({String? id, Map<String,dynamic>? data}) async {
     final name = TextEditingController(text: data?['name']?.toString() ?? '');
     final company = TextEditingController(text: data?['company']?.toString() ?? '');
@@ -92,7 +187,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final discountRate = TextEditingController(text: (data?['discountRate'] ?? 0).toString());
     final price = TextEditingController(text: (data?['retailPrice'] ?? data?['price'] ?? '').toString());
     final stock = TextEditingController(text: data?['stock']?.toString() ?? '0');
-    String category = productCategories.contains(data?['category']) ? data!['category'].toString() : 'Other Items';
+    String category = productCategories.contains(data?['category']) ? data!['category'].toString() : 'Other';
     String? imageUrl = data?['imageUrl']?.toString();
     Uint8List? bytes;
     bool saving = false;
@@ -530,7 +625,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     ),
-    SizedBox(height:48,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:['All',...productCategories].map((category)=>Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(category),selected:selectedProductCategory==category,onSelected:(_)=>setState(()=>selectedProductCategory=category))).toList())),
+    SizedBox(height:48,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:['All',...productCategories].map((category)=>Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(category),selected:selectedProductCategory==category,onSelected:(_)=>setState(()=>selectedProductCategory=category)))).toList())),
     Expanded(
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('products').orderBy('name').snapshots(),
