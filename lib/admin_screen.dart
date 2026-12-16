@@ -1044,6 +1044,52 @@ class _AdminScreenState extends State<AdminScreen> {
               Text('Expenses: Rs. ${expenseTotal.toStringAsFixed(2)}'),
               Text('Estimated net profit/loss: Rs. ${(gross-expenseTotal).toStringAsFixed(2)}',style:TextStyle(fontWeight:FontWeight.bold,color:gross-expenseTotal>=0?Colors.green:Colors.red)),
               const Text('Note: Existing billing sales tab ke sales is report mein tab tak shamil nahi jab tak unka inventory sales record na banaya jaye.',style:TextStyle(fontSize:11)),
+
+              const SizedBox(height: 12),
+              const Text('Recorded Inventory Sales',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                stream:FirebaseFirestore.instance.collection('sales').orderBy('createdAt',descending:true).snapshots(),
+                builder:(context,listSnap){
+                  if(!listSnap.hasData)return const Padding(padding:EdgeInsets.all(10),child:CircularProgressIndicator());
+                  final records=listSnap.data!.docs;
+                  if(records.isEmpty)return const Text('No manual sales recorded.');
+                  return Column(children:records.map((saleDoc){
+                    final sale=saleDoc.data();final stamp=sale['createdAt'];
+                    final date=stamp is Timestamp?stamp.toDate().toString().substring(0,16):'';
+                    return ListTile(
+                      contentPadding:EdgeInsets.zero,
+                      title:Text((sale['productName'] ?? 'Item').toString()),
+                      subtitle:Text('Qty: \${sale['quantity'] ?? 0} | Rate: Rs. \${sale['rate'] ?? 0} | $date'),
+                      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+                        Text('Rs. \${sale['amount'] ?? 0}'),
+                        IconButton(tooltip:'Delete sale and restore stock',icon:const Icon(Icons.delete_outline,color:Colors.red),onPressed:() async {
+                          final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+                            title:const Text('Delete this sale?'),
+                            content:const Text('Sale record delete hoga aur sold quantity stock mein wapas add hogi.'),
+                            actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))],
+                          ));
+                          if(yes!=true)return;
+                          try {
+                            await FirebaseFirestore.instance.runTransaction((tx) async {
+                              final productId=(sale['productId'] ?? '').toString();
+                              final productRef=FirebaseFirestore.instance.collection('products').doc(productId);
+                              final productSnap=await tx.get(productRef);
+                              if(productSnap.exists){
+                                final stock=((productSnap.data()?['stock'] ?? 0) as num).toInt();
+                                final qty=((sale['quantity'] ?? 0) as num).toInt();
+                                tx.update(productRef,{'stock':stock+qty,'updatedAt':FieldValue.serverTimestamp()});
+                              }
+                              tx.delete(saleDoc.reference);
+                            });
+                            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sale deleted; stock restored.')));
+                          } catch(e) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sale delete error: $e')));}
+                        }),
+                      ]),
+                    );
+                  }).toList());
+                },
+              ),
+
             ])));
           },
         ),
@@ -1127,27 +1173,27 @@ class _AdminScreenState extends State<AdminScreen> {
             onPressed:()=>editBusinessSettings(data),icon:const Icon(Icons.edit),label:const Text('Edit Business & Bill Settings')))),
         ])),
         Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [Icon(Icons.bluetooth, color: Colors.blue), SizedBox(width: 8), Text('Bluetooth Thermal Printer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]),
+              const SizedBox(height: 8),
+              Text(selectedPrinterName == null ? 'Abhi printer select nahi hua.' : 'Saved printer: $selectedPrinterName'),
+              const SizedBox(height: 10),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: printerConnecting ? null : connectThermalPrinter,
+                icon: printerConnecting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.bluetooth_connected),
+                label: Text(printerConnecting ? 'Connecting...' : (selectedPrinterName == null ? 'Connect Printer' : 'Reconnect Printer')),
+              )),
+              const SizedBox(height: 6),
+              const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge.', style: TextStyle(color: Colors.black54)),
+            ]),
+          ),
+        ),
+        Card(
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             leading: const Icon(Icons.inventory_2, color: Colors.blue),
-         Card(
-           child: Padding(
-             padding: const EdgeInsets.all(16),
-             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-               const Row(children: [Icon(Icons.bluetooth, color: Colors.blue), SizedBox(width: 8), Text('Bluetooth Thermal Printer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]),
-               const SizedBox(height: 8),
-               Text(selectedPrinterName == null ? 'Abhi printer select nahi hua.' : 'Saved printer: $selectedPrinterName'),
-               const SizedBox(height: 10),
-               SizedBox(width: double.infinity, child: FilledButton.icon(
-                 onPressed: printerConnecting ? null : connectThermalPrinter,
-                 icon: printerConnecting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.bluetooth_connected),
-                 label: Text(printerConnecting ? 'Connecting...' : (selectedPrinterName == null ? 'Connect Printer' : 'Reconnect Printer')),
-               )),
-               const SizedBox(height: 6),
-               const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge.', style: TextStyle(color: Colors.black54)),
-             ]),
-           ),
-         ),
             title: const Text('Product & Inventory'),
             subtitle: const Text('Products tab se item, retail price aur stock; Inventory tab se purchase, sale aur expenses manage karein.'),
             trailing: const Icon(Icons.chevron_right),
