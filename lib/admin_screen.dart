@@ -13,6 +13,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image/image.dart' as img;
 import 'admin_limit_screen.dart';
 
 String formatFNSOrderNumber(dynamic value) {
@@ -36,6 +38,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
+    _loadSavedPrinter();
     welcomeTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
       if (!welcomeController.hasClients) return;
       final max = welcomeController.position.maxScrollExtent;
@@ -54,6 +57,9 @@ class _AdminScreenState extends State<AdminScreen> {
   final address = TextEditingController();
   final discount = TextEditingController(text: '0');
   bool busy = false;
+  String? selectedPrinterMac;
+  String? selectedPrinterName;
+  bool printerConnecting = false;
 
   @override void dispose() {
     welcomeTimer?.cancel();
@@ -221,33 +227,35 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       final paired = await PrintBluetoothThermal.pairedBluetooths;
       if (paired.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pehle mobile Bluetooth Settings mein M80-LL printer pair karein.')),
-        );
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pehle Android Bluetooth Settings mein M80-LL pair karein.')));
         return false;
       }
-      final selected = await showDialog<BluetoothInfo>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Thermal printer select karein'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
-              children: paired.map((device) => ListTile(
-                leading: const Icon(Icons.print),
-                title: Text(device.name),
-                subtitle: Text(device.macAdress),
-                onTap: () => Navigator.pop(dialogContext, device),
-              )).toList(),
-            ),
+      BluetoothInfo? selected;
+      final savedMac = selectedPrinterMac;
+      if (savedMac != null) {
+        for (final device in paired) {
+          if (device.macAdress == savedMac) { selected = device; break; }
+        }
+      }
+      if (selected == null) {
+        selected = await showDialog<BluetoothInfo>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Thermal printer select karein'),
+            content: SizedBox(width: double.maxFinite, child: ListView(shrinkWrap: true, children: paired.map((device) => ListTile(
+              leading: const Icon(Icons.print), title: Text(device.name), subtitle: Text(device.macAdress),
+              onTap: () => Navigator.pop(dialogContext, device),
+            )).toList())),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel'))],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          ],
-        ),
-      );
-      if (selected == null) return false;
+        );
+        if (selected == null) return false;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('fns_pos_printer_mac', selected.macAdress);
+        await prefs.setString('fns_pos_printer_name', selected.name);
+        selectedPrinterMac = selected.macAdress;
+        selectedPrinterName = selected.name;
+      }
       final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress);
       if (!connected) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -260,6 +268,14 @@ class _AdminScreenState extends State<AdminScreen> {
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[];
       bytes.addAll(generator.reset());
+      try {
+        final logoData = await rootBundle.load('fns_logo.png');
+        final decodedLogo = img.decodeImage(logoData.buffer.asUint8List());
+        if (decodedLogo != null) {
+          bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 420), align: PosAlign.center));
+          bytes.addAll(generator.feed(1));
+        }
+      } catch (_) {}
       bytes.addAll(generator.text(legalName, styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.text(businessName, styles: const PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.text(businessAddress, styles: const PosStyles(align: PosAlign.center)));
@@ -1008,6 +1024,24 @@ class _AdminScreenState extends State<AdminScreen> {
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             leading: const Icon(Icons.inventory_2, color: Colors.blue),
+         Card(
+           child: Padding(
+             padding: const EdgeInsets.all(16),
+             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+               const Row(children: [Icon(Icons.bluetooth, color: Colors.blue), SizedBox(width: 8), Text('Bluetooth Thermal Printer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))]),
+               const SizedBox(height: 8),
+               Text(selectedPrinterName == null ? 'Abhi printer select nahi hua.' : 'Saved printer: $selectedPrinterName'),
+               const SizedBox(height: 10),
+               SizedBox(width: double.infinity, child: FilledButton.icon(
+                 onPressed: printerConnecting ? null : connectThermalPrinter,
+                 icon: printerConnecting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.bluetooth_connected),
+                 label: Text(printerConnecting ? 'Connecting...' : (selectedPrinterName == null ? 'Connect Printer' : 'Reconnect Printer')),
+               )),
+               const SizedBox(height: 6),
+               const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge.', style: TextStyle(color: Colors.black54)),
+             ]),
+           ),
+         ),
             title: const Text('Product & Inventory'),
             subtitle: const Text('Products tab se item, retail price aur stock; Inventory tab se purchase, sale aur expenses manage karein.'),
             trailing: const Icon(Icons.chevron_right),
