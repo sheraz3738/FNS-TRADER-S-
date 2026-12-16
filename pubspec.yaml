@@ -26,6 +26,7 @@ dependencies:
   esc_pos_utils_plus: ^2.0.4
   pdf: ^3.11.3
   share_plus: ^11.0.0
+  shared_preferences: ^2.5.3
   font_awesome_flutter: ^10.8.0
 
 dependency_overrides:
@@ -42,3 +43,4 @@ flutter:
 
   assets:
     - fns_logo.webp
+    - fns_logo.png
