@@ -264,19 +264,14 @@ jobs:
           compression-level: 0
 
       - name: Publish uniquely named POS APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pos-apk-build-${{ github.run_number }}
+          name: FNS TRADERS POS APK build ${{ github.run_number }}
+          body: Fresh POS APK build. SHA-256 is recorded in the Actions log.
+          files: build/app/outputs/flutter-apk/app-release.apk
+          make_latest: false
+          fail_on_unmatched_files: true
+          overwrite_files: true
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          set -e
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          RELEASE_TAG="pos-apk-build-${RUN_NUMBER}"
-          RELEASE_FILE="FNS-TRADERS-POS-${RUN_NUMBER}.apk"
-          cp "$APK" "$RELEASE_FILE"
-          sha256sum "$APK" "$RELEASE_FILE"
-          gh release create "$RELEASE_TAG" "$RELEASE_FILE" \
-            --repo "$GH_REPO" \
-            --title "FNS TRADERS POS APK build ${RUN_NUMBER}" \
-            --notes "Fresh POS APK build. SHA-256 is recorded in the Actions log." \
-            --latest=false
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
