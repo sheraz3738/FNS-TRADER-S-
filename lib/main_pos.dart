@@ -72,12 +72,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
  window.fnsPrinterDevices=function(devices){
   const box=document.getElementById('fnsPrinterList'); if(!box)return; box.innerHTML='';
   if(!devices.length){box.textContent='Koi paired Bluetooth device nahi mila. Android Settings mein printer pair karein.';return;}
-  devices.forEach(function(d){const b=document.createElement('button');b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.onclick=function(){FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
+  devices.forEach(function(d){const b=document.createElement('button');b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
  };
  window.fnsPrinterResult=function(r){
   const status=document.getElementById('fnsPrinterStatus'); if(status)status.textContent=r.message||'';
   const test=document.getElementById('fnsTestPrinter'),disc=document.getElementById('fnsDisconnectPrinter');
   if(test)test.disabled=!r.connected;if(disc)disc.disabled=!r.connected;
+  document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
  const oldPrintBill=window.printBill;
@@ -95,16 +96,19 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
       final data = jsonDecode(message.message) as Map<String, dynamic>;
       final action = data['action']?.toString() ?? '';
       if (action == 'list') {
+        final scanPermission = await Permission.bluetoothScan.request();
         final permission = await Permission.bluetoothConnect.request();
-        if (!permission.isGranted) { await _sendToPage({'connected': printerConnected, 'message': 'Bluetooth permission allow karein, phir dobara scan karein.'}); return; }
+        if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': printerConnected, 'message': 'Bluetooth permission allow karein, phir dobara scan karein.'}); return; }
         if (!await PrintBluetoothThermal.bluetoothEnabled) { await _sendToPage({'connected': printerConnected, 'message': 'Mobile ka Bluetooth ON karein.'}); return; }
         final paired = await PrintBluetoothThermal.pairedBluetooths;
         final devices = paired.map((d) => {'name': d.name, 'mac': d.macAdress}).toList();
         await _sendToPage({'connected': printerConnected, 'message': 'Paired devices: \${devices.length}', 'devices': devices});
       } else if (action == 'connect') {
+        final scanPermission = await Permission.bluetoothScan.request();
         final permission = await Permission.bluetoothConnect.request();
-        if (!permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Bluetooth permission allow nahi hui.'}); return; }
-        final ok = await PrintBluetoothThermal.connect(macPrinterAddress: data['mac'].toString());
+        if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Bluetooth permission allow nahi hui.'}); return; }
+        await _sendToPage({'connected': false, 'busy': true, 'message': 'Connecting to ${data['name'] ?? 'printer'}...'});
+        final ok = await PrintBluetoothThermal.connect(macPrinterAddress: data['mac'].toString()).timeout(const Duration(seconds: 15), onTimeout: () => false);
         printerConnected = ok;
         await _sendToPage({'connected': ok, 'message': ok ? 'Printer connect ho gaya.' : 'Printer connect nahi hua. Printer ON aur paired hona chahiye.'});
       } else if (action == 'disconnect') {
