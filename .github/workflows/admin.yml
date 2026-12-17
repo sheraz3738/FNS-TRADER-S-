@@ -172,9 +172,16 @@ jobs:
           test -x "$APKSIGNER"
           "$ZIPALIGN" -f -p 4 "$APK" "$HOME/aligned-admin.apk"
           mv "$HOME/aligned-admin.apk" "$APK"
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          # Explicitly set the signing min SDK so apksigner also writes the
+          # legacy v1/JAR signature while retaining v2 and v3 signatures.
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK"
+          VERIFY_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)
+          echo "$VERIFY_OUTPUT"
+          echo "$VERIFY_OUTPUT" | grep -q "Verified using v1 scheme (JAR signing): true"
+          echo "$VERIFY_OUTPUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$VERIFY_OUTPUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
           "$APKSIGNER" verify --verbose "$APK"
+          "$ZIPALIGN" -c -v 4 "$APK"
           APKANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)
           if [ -x "$APKANALYZER" ]; then
             echo "=== APK manifest/package details ==="
