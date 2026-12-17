@@ -80,7 +80,7 @@ class _AdminScreenState extends State<AdminScreen> {
         style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold))),
     Card(margin:const EdgeInsets.all(10),elevation:4,clipBehavior:Clip.antiAlias,
       child:SizedBox(width:double.infinity,height:180,child:Padding(padding:const EdgeInsets.all(6),
-        child: logoUrl.isNotEmpty ? Image.network(logoUrl,fit:BoxFit.contain,errorBuilder:(context,error,stackTrace)=>Image.asset('fns_logo.png',fit:BoxFit.contain)) : Image.asset('fns_logo.png',fit:BoxFit.contain,
+        child: logoUrl.isNotEmpty ? Image.network(logoUrl,fit:BoxFit.contain,errorBuilder:(context,error,stackTrace)=>Image.asset('fns_logo.webp',fit:BoxFit.contain)) : Image.asset('fns_logo.webp',fit:BoxFit.contain,
           errorBuilder:(context,error,stackTrace)=>const Center(child:Text('FNS TRADERS',style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:Colors.blue))))))),
   ]); });
 
@@ -413,7 +413,7 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.reset());
       try {
         Uint8List logoBytes;
-        if (logoUrl.isNotEmpty) { logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0); } else { logoBytes = (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); }
+        if (logoUrl.isNotEmpty) { logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0); } else { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); }
         final decodedLogo = img.decodeImage(logoBytes);
         if (decodedLogo != null) {
           bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 300), align: PosAlign.center));
@@ -494,7 +494,7 @@ class _AdminScreenState extends State<AdminScreen> {
         'createdAt':FieldValue.serverTimestamp(),
       });
       Uint8List? logoBytes;
-      try { logoBytes = logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+      try { logoBytes = logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: thermal ? const PdfPageFormat(80*PdfPageFormat.mm, 250*PdfPageFormat.mm, marginAll: 5) : PdfPageFormat.a4,
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -575,7 +575,7 @@ class _AdminScreenState extends State<AdminScreen> {
         );
       } else {
         Uint8List? logoBytes;
-        try { logoBytes=logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+        try { logoBytes=logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
         final pdf=pw.Document();
         pdf.addPage(pw.Page(pageFormat:PdfPageFormat.a4,build:(_)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
           if(logoBytes!=null) pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),height:65,fit:pw.BoxFit.contain)),
@@ -792,7 +792,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     Uint8List? logoBytes;
-    try { logoBytes = (await rootBundle.load('fns_logo.png')).buffer.asUint8List(); } catch (_) {}
+    try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
