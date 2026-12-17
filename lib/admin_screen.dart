@@ -179,6 +179,50 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> testThermalPrinter() async {
+    try {
+      await connectThermalPrinter();
+      final connected = await PrintBluetoothThermal.connectionStatus;
+      if (!connected) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Printer connect nahi hua. Pehle printer connect karein.')),
+        );
+        return;
+      }
+      final testBytes = <int>[
+        0x1B, 0x40, // initialise printer
+        0x1B, 0x61, 0x01, // centre align
+        ...'FNS TRADERS\n'.codeUnits,
+        ...'THERMAL PRINTER TEST\n'.codeUnits,
+        ...'Black Copper M80-LL\n'.codeUnits,
+        0x1B, 0x61, 0x00, // left align
+        ...'Bluetooth connection OK\n\n\n'.codeUnits,
+        0x1D, 0x56, 0x00, // full cut (ignored by printers without cutter)
+      ];
+      final printed = await PrintBluetoothThermal.writeBytes(testBytes);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(printed ? 'Test bill printer ko send ho gaya.' : 'Test print send nahi hua. Printer check karein.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Test print error: $e')),
+      );
+    }
+  }
+
+  Future<void> disconnectThermalPrinter() async {
+    try {
+      final disconnected = await PrintBluetoothThermal.disconnect;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(disconnected ? 'Thermal printer disconnect ho gaya. Saved printer dobara connect kiya ja sakta hai.' : 'Printer pehle se disconnect hai.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Disconnect error: $e')),
+      );
+    }
+  }
+
   Future<void> productForm({String? id, Map<String,dynamic>? data}) async {
     final name = TextEditingController(text: data?['name']?.toString() ?? '');
     final company = TextEditingController(text: data?['company']?.toString() ?? '');
@@ -1294,8 +1338,21 @@ class _AdminScreenState extends State<AdminScreen> {
                 icon: printerConnecting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.bluetooth_connected),
                 label: Text(printerConnecting ? 'Connecting...' : (selectedPrinterName == null ? 'Connect Printer' : 'Reconnect Printer')),
               )),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(
+                  onPressed: printerConnecting ? null : testThermalPrinter,
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text('Test Print'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: printerConnecting ? null : disconnectThermalPrinter,
+                  icon: const Icon(Icons.bluetooth_disabled),
+                  label: const Text('Disconnect'),
+                ),
+              ]),
               const SizedBox(height: 6),
-              const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge.', style: TextStyle(color: Colors.black54)),
+              const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge. A4 Wi-Fi printing alag se available rahegi.', style: TextStyle(color: Colors.black54)),
             ]),
           ),
         ),
