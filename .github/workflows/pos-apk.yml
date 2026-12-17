@@ -217,7 +217,33 @@ jobs:
       - name: Build POS APK
         run: flutter build apk --release --target lib/main_pos.dart
 
-      - name: Verify Gradle-signed POS APK without modifying it
+      - name: Add V1 and V2 Android-compatible signatures
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          KEYSTORE="$RUNNER_TEMP/fns-pos-signing.keystore"
+          STORE_PASS="FNSposTemp2026!"
+          KEY_PASS="FNSposTemp2026!"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias fnspos \
+            -dname "CN=FNS POS, OU=FNS Traders, O=FNS Traders, L=Karachi, ST=Sindh, C=PK" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias fnspos \
+            --ks-pass "pass:$STORE_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
+      - name: Verify Gradle-signed POS APK after V1+V2 signing
         run: |
           set -e
           APK=build/app/outputs/flutter-apk/app-release.apk
