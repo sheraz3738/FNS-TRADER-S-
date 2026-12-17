@@ -217,41 +217,7 @@ jobs:
       - name: Build POS APK
         run: flutter build apk --release --target lib/main_pos.dart
 
-      - name: Add V1 JAR signature, then V2 APK signature
-        run: |
-          set -e
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          V1_APK="$RUNNER_TEMP/fns-pos-v1.apk"
-          KEYSTORE="$RUNNER_TEMP/fns-pos-signing.keystore"
-          STORE_PASS="FNSposTemp2026!"
-          KEY_PASS="FNSposTemp2026!"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE" \
-            -storepass "$STORE_PASS" \
-            -keypass "$KEY_PASS" \
-            -alias fnspos \
-            -dname "CN=FNS POS, OU=FNS Traders, O=FNS Traders, L=Karachi, ST=Sindh, C=PK" \
-            -keyalg RSA -keysize 2048 -validity 10000
-          # jarsigner explicitly writes the legacy V1 JAR signature into META-INF.
-          jarsigner -verbose -keystore "$KEYSTORE" \
-            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-            -signedjar "$V1_APK" "$APK" fnspos
-          mv "$V1_APK" "$APK"
-          # Reapply V2 after JAR signing changes the ZIP central directory.
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" sign \
-            --ks "$KEYSTORE" \
-            --ks-key-alias fnspos \
-            --ks-pass "pass:$STORE_PASS" \
-            --key-pass "pass:$KEY_PASS" \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled false \
-            "$APK"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          jarsigner -verify -verbose "$APK"
-
-      - name: Verify Gradle-signed POS APK after V1+V2 signing
+      - name: Verify Gradle release APK signatures and package
         run: |
           set -e
           APK=build/app/outputs/flutter-apk/app-release.apk
@@ -259,7 +225,10 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           APKANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)
           test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)
+          echo "$VERIFY_OUT"
+          grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$VERIFY_OUT"
+          grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$VERIFY_OUT"
           echo "=== APK manifest/package details ==="
           "$APKANALYZER" manifest application-id "$APK"
           "$APKANALYZER" manifest min-sdk "$APK"
