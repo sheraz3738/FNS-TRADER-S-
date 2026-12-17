@@ -50,6 +50,7 @@ jobs:
           flutter build web --release --target lib/main_customer.dart --base-href /FNS-TRADER-S-/customer/
           cp -R build/web/. public/customer/
           cp index.html public/index.html
+          cp -R pos public/pos
           cp fns_logo.webp public/fns_logo.webp
           if [ -f fns-slide1.jpg ]; then cp fns-slide1.jpg public/fns-slide1.jpg; fi
           if [ -f fns-slide2.jpg ]; then cp fns-slide2.jpg public/fns-slide2.jpg; fi
