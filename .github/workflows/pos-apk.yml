@@ -124,10 +124,16 @@ jobs:
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           s = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s, count=1)
-          permission = '<uses-permission android:name="android.permission.INTERNET" />'
-          if permission not in s:
-              pos = s.find(">", s.find("<manifest")) + 1
-              s = s[:pos] + "\n    " + permission + s[pos:]
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
+              '<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />',
+          ]
+          for permission in permissions:
+              if permission not in s:
+                  pos = s.find(">", s.find("<manifest")) + 1
+                  s = s[:pos] + "\n    " + permission + s[pos:]
           p.write_text(s)
           # Explicit adaptive icon resources prevent Flutter's template/admin icon
           # from being selected by Android 8+ launchers.
