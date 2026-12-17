@@ -120,13 +120,34 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="FNS POS"/' android/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
+          s = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s, count=1)
           permission = '<uses-permission android:name="android.permission.INTERNET" />'
           if permission not in s:
               pos = s.find(">", s.find("<manifest")) + 1
               s = s[:pos] + "\n    " + permission + s[pos:]
           p.write_text(s)
+          # Explicit adaptive icon resources prevent Flutter's template/admin icon
+          # from being selected by Android 8+ launchers.
+          res = Path("android/app/src/main/res")
+          adaptive = res / "mipmap-anydpi-v26"
+          adaptive.mkdir(parents=True, exist_ok=True)
+          (adaptive / "ic_launcher.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+              '    <background android:drawable="@color/fns_pos_icon_bg"/>\\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\\n'
+              '</adaptive-icon>\\n'
+          )
+          colors = res / "values"
+          colors.mkdir(parents=True, exist_ok=True)
+          color_file = colors / "fns_pos_icon.xml"
+          color_file.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\\n'
+              '<resources><color name="fns_pos_icon_bg">#087A4B</color></resources>\\n'
+          )
           PY
 
       - name: Create dedicated FNS POS launcher icon
@@ -195,6 +216,24 @@ jobs:
 
       - name: Build POS APK
         run: flutter build apk --release --target lib/main_pos.dart
+
+      - name: Apply Android-compatible APK signatures
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -f "$HOME/.android/debug.keystore"
+          "$APKSIGNER" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out build/app/outputs/flutter-apk/app-release-signed.apk \
+            "$APK"
+          mv build/app/outputs/flutter-apk/app-release-signed.apk "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
 
       - name: Verify Gradle-signed POS APK without modifying it
         run: |
