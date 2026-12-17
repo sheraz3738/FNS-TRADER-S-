@@ -135,18 +135,18 @@ jobs:
           adaptive = res / "mipmap-anydpi-v26"
           adaptive.mkdir(parents=True, exist_ok=True)
           (adaptive / "ic_launcher.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\\n'
-              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-              '    <background android:drawable="@color/fns_pos_icon_bg"/>\\n'
-              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\\n'
-              '</adaptive-icon>\\n'
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/fns_pos_icon_bg"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
           )
           colors = res / "values"
           colors.mkdir(parents=True, exist_ok=True)
           color_file = colors / "fns_pos_icon.xml"
           color_file.write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\\n'
-              '<resources><color name="fns_pos_icon_bg">#087A4B</color></resources>\\n'
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources><color name="fns_pos_icon_bg">#087A4B</color></resources>\n'
           )
           PY
 
