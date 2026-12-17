@@ -217,24 +217,6 @@ jobs:
       - name: Build POS APK
         run: flutter build apk --release --target lib/main_pos.dart
 
-      - name: Apply Android-compatible APK signatures
-        run: |
-          set -e
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          test -f "$HOME/.android/debug.keystore"
-          "$APKSIGNER" sign \
-            --ks "$HOME/.android/debug.keystore" \
-            --ks-key-alias androiddebugkey \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --out build/app/outputs/flutter-apk/app-release-signed.apk \
-            "$APK"
-          mv build/app/outputs/flutter-apk/app-release-signed.apk "$APK"
-          "$APKSIGNER" verify --verbose "$APK"
-
       - name: Verify Gradle-signed POS APK without modifying it
         run: |
           set -e
