@@ -117,7 +117,7 @@ jobs:
         run: |
           grep -q '^android.useAndroidX=' android/gradle.properties || echo 'android.useAndroidX=true' >> android/gradle.properties
           grep -q '^android.enableJetifier=' android/gradle.properties || echo 'android.enableJetifier=true' >> android/gradle.properties
-          sed -i 's/android:label="[^"]*"/android:label="FNS TRADERS POS"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="FNS POS"/' android/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
@@ -129,18 +129,47 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Set POS 3D launcher icon
+      - name: Create dedicated FNS POS launcher icon
         run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
-          from PIL import Image, ImageOps
+          from PIL import Image, ImageDraw, ImageFont
           from pathlib import Path
-          source = Image.open("file_0000000063fc821194abfcc504bc91f9.png").convert("RGBA")
-          for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
-              folder = Path(f"android/app/src/main/res/mipmap-{density}")
-              folder.mkdir(parents=True, exist_ok=True)
-              ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS).save(folder/"ic_launcher.png", optimize=True)
-          print("POS 3D launcher icon installed")
+          import math
+          S=512
+          base=Image.new("RGBA",(S,S),(8,122,75,255))
+          d=ImageDraw.Draw(base)
+          # Subtle inset border and POS terminal illustration
+          d.rounded_rectangle((24,24,488,488),radius=112,fill=(8,122,75),outline=(255,255,255,230),width=12)
+          d.rounded_rectangle((105,92,407,330),radius=34,fill=(255,255,255))
+          d.rounded_rectangle((132,119,380,277),radius=18,fill=(232,246,238))
+          # screen header
+          d.rounded_rectangle((155,143,357,175),radius=10,fill=(8,122,75))
+          d.rounded_rectangle((155,191,236,211),radius=7,fill=(8,122,75,180))
+          d.rounded_rectangle((155,226,330,246),radius=7,fill=(8,122,75,110))
+          # receipt slot and stand
+          d.rounded_rectangle((214,330,298,352),radius=8,fill=(255,255,255))
+          d.rounded_rectangle((185,352,327,373),radius=10,fill=(255,255,255))
+          try:
+              fns=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",54)
+              pos=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",64)
+          except:
+              fns=pos=ImageFont.load_default()
+          def centered(text,y,font,fill):
+              box=d.textbbox((0,0),text,font=font)
+              d.text(((S-(box[2]-box[0]))/2,y),text,font=font,fill=fill)
+          centered("FNS",383,fns,(255,255,255))
+          centered("POS",438,pos,(255,255,255))
+          for density,size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
+              folder=Path(f"android/app/src/main/res/mipmap-{density}")
+              folder.mkdir(parents=True,exist_ok=True)
+              icon=base.resize((size,size),Image.Resampling.LANCZOS)
+              icon.save(folder/"ic_launcher.png",optimize=True)
+              # Adaptive icon foreground uses transparent canvas and the same POS artwork
+              fg=Image.new("RGBA",(S,S),(0,0,0,0))
+              fg.alpha_composite(base)
+              fg.resize((size,size),Image.Resampling.LANCZOS).save(folder/"ic_launcher_foreground.png",optimize=True)
+          print("Created dedicated FNS POS launcher icon")
           PY
 
       - name: Convert uploaded logo to required PNG asset
