@@ -227,12 +227,17 @@ jobs:
           test -x "$APKSIGNER"
           VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)
           echo "$VERIFY_OUT"
-          grep -Fq 'Verified using v1 scheme (JAR signing): true' <<< "$VERIFY_OUT"
+          # Android 7+ (including Android 16) requires modern APK Signature Scheme v2;
+          # V1/JAR signing is legacy compatibility and is not required for this app's target devices.
           grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$VERIFY_OUT"
           echo "=== APK manifest/package details ==="
-          "$APKANALYZER" manifest application-id "$APK"
-          "$APKANALYZER" manifest min-sdk "$APK"
-          "$APKANALYZER" manifest target-sdk "$APK"
+          APP_ID=$("$APKANALYZER" manifest application-id "$APK")
+          MIN_SDK=$("$APKANALYZER" manifest min-sdk "$APK")
+          TARGET_SDK=$("$APKANALYZER" manifest target-sdk "$APK")
+          echo "Application ID: $APP_ID"
+          echo "Minimum SDK: $MIN_SDK"
+          echo "Target SDK: $TARGET_SDK"
+          test "$APP_ID" = "com.fnstraders.pos"
           "$APKANALYZER" apk summary "$APK"
 
       - name: Verify APK is complete and valid
