@@ -230,14 +230,12 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Future<void> productForm({String? id, Map<String,dynamic>? data}) async {
     final name = TextEditingController(text: data?['name']?.toString() ?? '');
-    final company = TextEditingController(text: data?['company']?.toString() ?? '');
-    final packInfo = TextEditingController(text: data?['packInfo']?.toString() ?? '');
+    final barcode = TextEditingController(text: data?['barcode']?.toString() ?? '');
     final netRate = TextEditingController(text: (data?['netRate'] ?? '').toString());
     final discountRate = TextEditingController(text: (data?['discountRate'] ?? 0).toString());
     final price = TextEditingController(text: (data?['retailPrice'] ?? data?['price'] ?? '').toString());
-    final tpPercent = TextEditingController(text: (data?['purchaseTpPercent'] ?? 15).toString());
-    final discountPercent = TextEditingController(text: (data?['purchaseDiscountPercent'] ?? 0).toString());
     final stock = TextEditingController(text: data?['stock']?.toString() ?? '0');
+    final lowStock = TextEditingController(text: (data?['lowStock'] ?? 5).toString());
     String category = productCategories.contains(data?['category']) ? data!['category'].toString() : 'Other';
     String? imageUrl = data?['imageUrl']?.toString();
     Uint8List? bytes;
@@ -245,50 +243,37 @@ class _AdminScreenState extends State<AdminScreen> {
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
       title: Text(id == null ? 'Add product' : 'Edit product'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (bytes != null) Image.memory(bytes!, height: 100) else if (imageUrl != null && imageUrl!.isNotEmpty)
-          Image.network(imageUrl!, height: 100, errorBuilder: (_,__,___)=>const Icon(Icons.image_not_supported,size:60))
-          else const Icon(Icons.inventory_2, size: 55),
+        if (bytes != null) Image.memory(bytes!, height: 90) else if (imageUrl != null && imageUrl!.isNotEmpty)
+          Image.network(imageUrl!, height: 90, errorBuilder: (_,__,___)=>const Icon(Icons.image_not_supported,size:55))
+          else const Icon(Icons.inventory_2, size: 50),
         TextButton.icon(onPressed: saving ? null : () async {
           final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75, maxWidth: 1200);
           if (x != null) { bytes = await x.readAsBytes(); setD(() {}); }
-        }, icon: const Icon(Icons.photo_library), label: const Text('Choose picture from gallery')),
+        }, icon: const Icon(Icons.photo_library), label: const Text('Choose picture')),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'Product name')),
-        TextField(controller: company, decoration: const InputDecoration(labelText: 'Company name (e.g. PharmEvo)')),
-        TextField(controller: packInfo, decoration: const InputDecoration(labelText: 'Box quantity (e.g. 14 Tablets / 120ml)')),
+        TextField(controller: barcode, decoration: const InputDecoration(labelText: 'Barcode / SKU')),
         DropdownButtonFormField<String>(
           value: category,
-          decoration: const InputDecoration(labelText: 'Product category'),
-          items: productCategories.map((value) => DropdownMenuItem(
-            value: value, child: Text(value),
-          )).toList(),
-          onChanged: saving ? null : (value) {
-            if (value != null) setD(() => category = value);
-          },
+          decoration: const InputDecoration(labelText: 'Category'),
+          items: productCategories.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          onChanged: saving ? null : (value) { if (value != null) setD(() => category = value); },
         ),
-        TextField(controller: netRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Net customer rate (Rs.)')),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'MRP / Retail Price (Rs.)')),
+        TextField(controller: netRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Sale Rate (Rs.)')),
         TextField(controller: discountRate, keyboardType: const TextInputType.numberWithOptions(decimal: false), decoration: const InputDecoration(labelText: 'Customer discount per item (Rs.)')),
-        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)')),
-        TextField(controller: tpPercent, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) => setD(() {})),
-        Builder(builder: (_) { final retail = double.tryParse(price.text) ?? 0; final tp = (double.tryParse(tpPercent.text) ?? 0).clamp(0,100); return Text('TP deduction: Rs. ${(retail*tp/100).toStringAsFixed(2)}'); }),
-        TextField(controller: discountPercent, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra Discount (%)'), onChanged: (_) => setD(() {})),
-        Builder(builder: (_) { final retail = double.tryParse(price.text) ?? 0; final tp = (double.tryParse(tpPercent.text) ?? 0).clamp(0,100); final disc = (double.tryParse(discountPercent.text) ?? 0).clamp(0,100); final tpAmount=retail*tp/100; final afterTp=retail-tpAmount; final discAmount=afterTp*disc/100; return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('After TP: Rs. ${afterTp.toStringAsFixed(2)}'),Text('Discount amount: Rs. ${discAmount.toStringAsFixed(2)}'),Text('Total discount: Rs. ${(tpAmount+discAmount).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.bold)),Text('Net Purchase Rate: Rs. ${(afterTp-discAmount).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.bold))]); }),
-        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock quantity')),
+        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Item Quantity / Stock')),
+        TextField(controller: lowStock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Low Stock Alert Quantity')),
       ])),
       actions: [
         TextButton(onPressed: saving ? null : ()=>Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: saving ? null : () async {
           final p = double.tryParse(price.text.trim());
-          final tpPct = (double.tryParse(tpPercent.text.trim()) ?? 0).clamp(0,100).toDouble();
-          final discountPct = (double.tryParse(discountPercent.text.trim()) ?? 0).clamp(0,100).toDouble();
-          final tpAmount = (p ?? 0) * tpPct / 100;
-          final afterTp = (p ?? 0) - tpAmount;
-          final discountAmount = afterTp * discountPct / 100;
-          final purchaseRate = afterTp - discountAmount;
-          final n = double.tryParse(netRate.text.trim().isEmpty ? '0' : netRate.text.trim());
+          final n = double.tryParse(netRate.text.trim().isEmpty ? (price.text.trim().isEmpty ? '0' : price.text.trim()) : netRate.text.trim());
           final s = int.tryParse(stock.text.trim());
+          final low = int.tryParse(lowStock.text.trim());
           final d = int.tryParse(discountRate.text.trim()) ?? 0;
-          if (name.text.trim().isEmpty || p == null || p < 0 || n == null || n < 0 || s == null || d < 0 || d > n) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name, valid price aur stock likhein.'))); return;
+          if (name.text.trim().isEmpty || p == null || p < 0 || n == null || n < 0 || s == null || s < 0 || low == null || low < 0 || d < 0 || d > n) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name, MRP, sale rate aur stock ki valid value likhein.'))); return;
           }
           setD(()=>saving=true);
           try {
@@ -297,18 +282,18 @@ class _AdminScreenState extends State<AdminScreen> {
               await ref.putData(bytes!, SettableMetadata(contentType: 'image/jpeg'));
               imageUrl = await ref.getDownloadURL();
             }
-            final payload = {'name':name.text.trim(),'company':company.text.trim(),'packInfo':packInfo.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'purchaseRetailPrice':p,'purchaseTpPercent':tpPct,'purchaseTpAmount':tpAmount,'purchaseDiscountPercent':discountPct,'purchaseDiscountAmount':discountAmount,'purchaseRate':purchaseRate,'stock':s,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
+            final payload = <String,dynamic>{'name':name.text.trim(),'barcode':barcode.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'stock':s,'lowStock':low,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
             if (id == null) { payload['createdAt'] = FieldValue.serverTimestamp(); await FirebaseFirestore.instance.collection('products').add(payload); }
             else { await FirebaseFirestore.instance.collection('products').doc(id).update(payload); }
             if (ctx.mounted) Navigator.pop(ctx);
           } catch(e) {
             setD(()=>saving=false);
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save nahi hua: $e. Firebase Storage enable/check karein.')));
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save nahi hua: $e')));
           }
         }, child: saving ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)) : const Text('Save')),
       ],
     )));
-    name.dispose(); company.dispose(); packInfo.dispose(); price.dispose(); netRate.dispose(); discountRate.dispose(); stock.dispose();
+    name.dispose(); barcode.dispose(); price.dispose(); netRate.dispose(); discountRate.dispose(); stock.dispose(); lowStock.dispose();
   }
 
   Future<void> deleteProduct(String id, Map<String,dynamic> data) async {
@@ -1085,6 +1070,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<void> inventoryEntry(String type) async {
     final itemCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '1');
+    final bonusQtyCtrl = TextEditingController(text: '0');
     final rateCtrl = TextEditingController(text: '0');
     final retailCtrl = TextEditingController(text: '0');
     final tpPercentCtrl = TextEditingController(text: '15');
@@ -1129,7 +1115,8 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
             if (type == 'purchase' || type == 'expense')
               TextField(controller: partyCtrl, decoration: InputDecoration(labelText: type == 'purchase' ? 'Supplier name' : 'Expense type / details')),
-            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
+            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: type == 'purchase' ? 'Purchase Quantity (paid)' : 'Quantity')),
+            if (type == 'purchase') TextField(controller: bonusQtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bonus Quantity (free) — e.g. 10 + 2 mein 2')),
             if (type == 'purchase') ...[
               TextField(controller: retailCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)'), onChanged: (_) => setD(() {})),
               TextField(controller: tpPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) { netRateMode = false; netPurchaseRateCtrl.clear(); setD(() {}); }),
@@ -1147,6 +1134,7 @@ class _AdminScreenState extends State<AdminScreen> {
             FilledButton(
               onPressed: saving ? null : () async {
                 final qty = int.tryParse(qtyCtrl.text.trim());
+                final bonusQty = type == 'purchase' ? (int.tryParse(bonusQtyCtrl.text.trim()) ?? 0) : 0;
                 final tpPct = (double.tryParse(tpPercentCtrl.text.trim()) ?? 0).clamp(0,100).toDouble();
                 final discountPct = (double.tryParse(discountPercentCtrl.text.trim()) ?? 0).clamp(0,100).toDouble();
                 final retailPrice = double.tryParse(retailCtrl.text.trim()) ?? 0;
@@ -1157,8 +1145,9 @@ class _AdminScreenState extends State<AdminScreen> {
                 final purchaseTaxAmount = (afterTp - discountAmount) * purchaseTaxPct / 100;
                 final enteredNetRate = double.tryParse(netPurchaseRateCtrl.text.trim());
                 final calculatedNetBeforeTax = type == 'purchase' && netRateMode && enteredNetRate != null ? enteredNetRate : afterTp - discountAmount;
-                final effectiveTpAmount = retailPrice - (calculatedNetBeforeTax / (1 - discountPct / 100 == 0 ? 1 : 1));
-                final rate = type == 'purchase' ? calculatedNetBeforeTax + purchaseTaxAmount : double.tryParse(rateCtrl.text.trim());
+                final totalPaidUnitCost = calculatedNetBeforeTax + calculatedNetBeforeTax * purchaseTaxPct / 100;
+                final receivedQty = (qty ?? 0) + bonusQty;
+                final rate = type == 'purchase' ? (receivedQty > 0 ? totalPaidUnitCost * (qty ?? 0) / receivedQty : totalPaidUnitCost) : double.tryParse(rateCtrl.text.trim());
                 if (rate == null || rate < 0 || (type == 'purchase' && retailPrice <= 0) || (type != 'expense' && (productId == null || qty == null || qty <= 0)) || (type == 'expense' && partyCtrl.text.trim().isEmpty)) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Item, valid quantity/rate aur required details check karein.')));
                   return;
@@ -1176,13 +1165,13 @@ class _AdminScreenState extends State<AdminScreen> {
                       final data = snap.data()!;
                       final stock = ((data['stock'] ?? 0) as num).toInt();
                       if (type == 'sale' && stock < qty!) throw Exception('Stock kam hai. Available: $stock');
-                      final newStock = type == 'purchase' ? stock + qty! : stock - qty!;
+                      final newStock = type == 'purchase' ? stock + qty! + bonusQty : stock - qty!;
                       final update = <String,dynamic>{'stock':newStock,'updatedAt':FieldValue.serverTimestamp()};
                       if (type == 'purchase') {
                         update['purchaseRate'] = rate;
                         update['purchaseRetailPrice'] = retailPrice;
                         update['purchaseTpPercent'] = tpPct;
-                        update['purchaseTpAmount'] = retailPrice - calculatedNetBeforeTax - discountAmount;
+                        update['purchaseTpAmount'] = tpAmount;
                         update['purchaseDiscountPercent'] = discountPct;
                         update['purchaseDiscountAmount'] = discountAmount;
                         update['purchaseAdvanceTaxPercent'] = purchaseTaxPct;
@@ -1191,13 +1180,15 @@ class _AdminScreenState extends State<AdminScreen> {
                       tx.update(ref, update);
                       tx.set(db.collection(type == 'purchase' ? 'purchases' : 'sales').doc(), {
                         'productId':productId,'productName':data['name'] ?? productName ?? 'Item',
-                        'quantity':qty,'rate':rate,'amount':qty! * rate,
+                        'quantity':qty,'bonusQuantity':bonusQty,'receivedQuantity':type == 'purchase' ? qty! + bonusQty : qty,'rate':rate,'amount':type == 'purchase' ? totalPaidUnitCost * qty! : qty! * rate,
                         if (type == 'purchase') 'retailPrice':retailPrice,
                         if (type == 'purchase') 'tpPercent':tpPct,
-                        if (type == 'purchase') 'tpAmount':retailPrice - calculatedNetBeforeTax - discountAmount,
+                        if (type == 'purchase') 'tpAmount':tpAmount,
                         if (type == 'purchase') 'discountPercent':discountPct,
                         if (type == 'purchase') 'discountAmount':discountAmount,
                         if (type == 'purchase') 'advanceTaxPercent':purchaseTaxPct,
+                        if (type == 'purchase') 'bonusQuantity':bonusQty,
+                        if (type == 'purchase') 'receivedQuantity':qty! + bonusQty,
                         if (type == 'purchase') 'advanceTaxAmount':purchaseTaxAmount,
                         'supplier':type == 'purchase' ? partyCtrl.text.trim() : '',
                         'notes':noteCtrl.text.trim(),'createdAt':FieldValue.serverTimestamp(),
@@ -1219,7 +1210,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     );
-    itemCtrl.dispose(); qtyCtrl.dispose(); rateCtrl.dispose(); retailCtrl.dispose(); tpPercentCtrl.dispose(); netPurchaseRateCtrl.dispose(); discountPercentCtrl.dispose(); purchaseTaxPercentCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
+    itemCtrl.dispose(); qtyCtrl.dispose(); bonusQtyCtrl.dispose(); rateCtrl.dispose(); retailCtrl.dispose(); tpPercentCtrl.dispose(); netPurchaseRateCtrl.dispose(); discountPercentCtrl.dispose(); purchaseTaxPercentCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
   }
 
   Widget inventoryTab() => ListView(
