@@ -133,7 +133,7 @@ jobs:
           for permission in permissions:
               if permission not in s:
                   pos = s.find(">", s.find("<manifest")) + 1
-                  s = s[:pos] + "\\n    " + permission + s[pos:]
+                  s = s[:pos] + "\n    " + permission + s[pos:]
           p.write_text(s)
           print("Admin Bluetooth permissions configured for Android 12+ and legacy devices")
           PY
