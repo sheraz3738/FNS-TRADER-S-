@@ -348,30 +348,27 @@ class _AdminScreenState extends State<AdminScreen> {
         );
         return false;
       }
-      final permissionGranted = await PrintBluetoothThermal.isPermissionBluetoothGranted;
-      if (!permissionGranted) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('FNS TRADERS ko Android Settings > Apps > Permissions mein Nearby devices/Bluetooth permission dein.')),
-        );
+      final scanPermission = await Permission.bluetoothScan.request();
+      final connectPermission = await Permission.bluetoothConnect.request();
+      if (!scanPermission.isGranted || !connectPermission.isGranted) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nearby devices/Bluetooth permission Allow karein.')));
         return false;
       }
-      final paired = await PrintBluetoothThermal.pairedBluetooths;
+      final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
       if (paired.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pehle Android Bluetooth Settings mein M80-LL pair karein.')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.')));
         return false;
       }
       BluetoothInfo? selected;
-      final savedMac = selectedPrinterMac;
-      if (savedMac != null) {
-        for (final device in paired) {
-          if (device.macAdress == savedMac) { selected = device; break; }
-        }
+      for (final device in paired) {
+        if (device.name.trim().toLowerCase() == 'bluetooth printer') { selected = device; break; }
       }
+      if (selected == null && paired.length == 1) selected = paired.first;
       if (selected == null) {
         selected = await showDialog<BluetoothInfo>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Thermal printer select karein'),
+            title: const Text('Bluetooth Printer select karein'),
             content: SizedBox(width: double.maxFinite, child: ListView(shrinkWrap: true, children: paired.map((device) => ListTile(
               leading: const Icon(Icons.print), title: Text(device.name), subtitle: Text(device.macAdress),
               onTap: () => Navigator.pop(dialogContext, device),
@@ -379,20 +376,20 @@ class _AdminScreenState extends State<AdminScreen> {
             actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel'))],
           ),
         );
-        if (selected == null) return false;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('fns_pos_printer_mac', selected.macAdress);
-        await prefs.setString('fns_pos_printer_name', selected.name);
-        selectedPrinterMac = selected.macAdress;
-        selectedPrinterName = selected.name;
       }
-      final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress);
+      if (selected == null) return false;
+      try { await PrintBluetoothThermal.disconnect; } catch (_) {}
+      final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress)
+          .timeout(const Duration(seconds: 25), onTimeout: () => false);
       if (!connected) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} se connection nahi hua. Printer on aur paired hona chahiye.')),
-        );
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" connect nahi hua. Android Bluetooth Settings mein Forget karke dobara Pair karein.')));
         return false;
       }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('fns_pos_printer_mac', selected.macAdress);
+      await prefs.setString('fns_pos_printer_name', selected.name);
+      selectedPrinterMac = selected.macAdress;
+      selectedPrinterName = selected.name;
 
       final profile = await CapabilityProfile.load();
       final generator = Generator(PaperSize.mm80, profile);
