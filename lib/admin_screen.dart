@@ -335,6 +335,7 @@ class _AdminScreenState extends State<AdminScreen> {
     required int total,
     double taxPercent = 0,
     int taxAmount = 0,
+    int paid = 0,
     String logoUrl = '',
     String customerName = '',
     String customerPhone = '',
@@ -432,8 +433,8 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('TOTAL: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Cash Received: Rs. 0', styles: const PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('Balance: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true)));
+      bytes.addAll(generator.text('Cash Received: Rs. $paid', styles: const PosStyles(align: PosAlign.right)));
+      bytes.addAll(generator.text('Balance: Rs. ${total - paid}', styles: const PosStyles(align: PosAlign.right, bold: true)));
       bytes.addAll(generator.feed(2));
       bytes.addAll(generator.text('Please check goods & expiry date.', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.text('No responsibility after delivery.', styles: const PosStyles(align: PosAlign.center)));
@@ -769,6 +770,57 @@ class _AdminScreenState extends State<AdminScreen> {
     OutlinedButton.icon(onPressed:busy?null:()=>checkout(true),icon:const Icon(Icons.receipt_long),label:const Text('Save & Print Thermal 80mm')),
   ]);
 
+  Future<void> printCustomerOrderThermal({
+    required String orderId,
+    required Map<String, dynamic> order,
+    required Map<String, dynamic> customerData,
+  }) async {
+    final settingsSnap = await FirebaseFirestore.instance.collection('app_settings').doc('business').get();
+    final settings = settingsSnap.data() ?? <String,dynamic>{};
+    final rawDate = order['createdAt'];
+    final orderDate = rawDate is Timestamp ? rawDate.toDate() : DateTime.now();
+    final rawItems = (order['items'] as List?) ?? [];
+    final items = <Map<String,dynamic>>[];
+    var itemDiscountTotal = 0;
+    var calculatedSubtotal = 0;
+    for (final raw in rawItems) {
+      final m = Map<String,dynamic>.from(raw as Map);
+      final qty = (m['quantity'] ?? m['qty'] ?? 0) as num;
+      final rate = (m['price'] ?? m['rate'] ?? 0) as num;
+      final discount = (m['discountRate'] ?? m['itemDiscount'] ?? m['discount'] ?? 0) as num;
+      final amount = (m['amount'] ?? qty * (rate - discount)) as num;
+      itemDiscountTotal += (discount * qty).toInt();
+      calculatedSubtotal += (rate * qty).toInt();
+      items.add({'name': (m['name'] ?? 'Product').toString(), 'qty': qty.toInt(), 'price': rate.toInt(), 'itemDiscount': discount.toInt(), 'amount': amount.toInt()});
+    }
+    final total = ((order['total'] ?? 0) as num).toInt();
+    final paid = ((order['paidAmount'] ?? 0) as num).toInt();
+    final billDiscount = ((order['discount'] ?? 0) as num).toInt();
+    final shopName = (customerData['shopName'] ?? order['customerName'] ?? order['customerEmail'] ?? 'Customer').toString();
+    final customerPhone = (customerData['contact'] ?? order['customerPhone'] ?? '').toString();
+    final customerAddress = (customerData['address'] ?? order['customerAddress'] ?? '').toString();
+    final orderNo = formatFNSOrderNumber(order['orderNo'] ?? orderId);
+    final ok = await _printThermalDirect(
+      businessName: (settings['businessName'] ?? 'FNS TRADERS').toString(),
+      legalName: (settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
+      businessAddress: (settings['address'] ?? 'Plot No. A-46, Sector 8/A, Bilal Colony, K.I.A Karachi').toString(),
+      businessPhone: (settings['phone'] ?? '0334-3738405').toString(),
+      invoiceNo: 'ORDER $orderNo',
+      date: orderDate,
+      items: items,
+      billSubtotal: ((order['subtotal'] ?? calculatedSubtotal) as num).toInt(),
+      itemDiscounts: itemDiscountTotal,
+      billDiscount: billDiscount,
+      total: total,
+      paid: paid,
+      logoUrl: (settings['logoUrl'] ?? '').toString(),
+      customerName: shopName,
+      customerPhone: customerPhone,
+      customerAddress: customerAddress,
+    );
+    if (mounted && ok) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Customer order ka thermal bill print ho gaya.')));
+  }
+
   Future<void> printCustomerOrder({
     required String orderId,
     required Map<String, dynamic> order,
@@ -965,13 +1017,24 @@ class _AdminScreenState extends State<AdminScreen> {
                         OutlinedButton.icon(
                           onPressed: () async {
                             try {
-                              await printCustomerOrder(orderId: doc.id, order: data, customerData: customerData);
+                              await printCustomerOrderThermal(orderId: doc.id, order: data, customerData: customerData);
                             } catch (e) {
-                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Print error: $e')));
+                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thermal print error: $e')));
                             }
                           },
                           icon: const Icon(Icons.print),
-                          label: const Text('Print Bill'),
+                          label: const Text('Print 80mm Bluetooth'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            try {
+                              await printCustomerOrder(orderId: doc.id, order: data, customerData: customerData);
+                            } catch (e) {
+                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('A4 print error: $e')));
+                            }
+                          },
+                          icon: const Icon(Icons.picture_as_pdf),
+                          label: const Text('Print A4 Wi-Fi'),
                         ),
                         OutlinedButton.icon(
                           onPressed: ['Cancelled', 'Delivered'].contains(data['status']) ? null : () async {
