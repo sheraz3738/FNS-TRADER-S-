@@ -105,100 +105,36 @@ class _AdminScreenState extends State<AdminScreen> {
     if (printerConnecting) return;
     setState(() => printerConnecting = true);
     try {
-      // Android 12+ par Nearby devices permissions ko pehle explicitly request karein.
-      final scanStatus = await Permission.bluetoothScan.request();
-      final connectStatus = await Permission.bluetoothConnect.request();
-      if (!scanStatus.isGranted || !connectStatus.isGranted) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('FNS Admin ko Nearby devices permission Allow karein, phir dobara Connect dabayein.')),
-          );
-        }
-        return;
-      }
-
-      final enabled = await PrintBluetoothThermal.bluetoothEnabled;
-      if (!enabled) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Mobile Bluetooth ON karein.')),
-        );
-        return;
-      }
-
-      final paired = await PrintBluetoothThermal.pairedBluetooths
-          .timeout(const Duration(seconds: 10));
-      if (paired.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Android Settings > Bluetooth mein Black Copper printer pair karein, phir dobara try karein.')),
-        );
-        return;
-      }
-
+      final scan = await Permission.bluetoothScan.request();
+      final cp = await Permission.bluetoothConnect.request();
+      if (!scan.isGranted || !cp.isGranted) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nearby devices/Bluetooth permission Allow karein.'))); return; }
+      if (!await PrintBluetoothThermal.bluetoothEnabled) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth ON karein.'))); return; }
+      final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
+      if (paired.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.'))); return; }
       BluetoothInfo? selected;
-      // Pehle saved MAC, phir printer name, aur aakhir mein single paired device.
-      if (selectedPrinterMac != null) {
-        for (final device in paired) {
-          if (device.macAdress.toUpperCase() == selectedPrinterMac!.toUpperCase()) {
-            selected = device;
-            break;
-          }
-        }
-      }
-      if (selected == null) {
-        for (final device in paired) {
-          final deviceName = device.name.trim().toLowerCase();
-          if (deviceName.contains('bluetooth printer') ||
-              deviceName.contains('black copper') ||
-              deviceName.contains('m80')) {
-            selected = device;
-            break;
-          }
-        }
-      }
+      for (final d in paired) { if (d.name.trim().toLowerCase() == 'bluetooth printer') { selected = d; break; } }
       if (selected == null && paired.length == 1) selected = paired.first;
       if (selected == null) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Printer select nahi hua. Paired devices: ${paired.map((d) => '${d.name} (${d.macAdress})').join(', ')}')),
-        );
-        return;
+        selected = await showDialog<BluetoothInfo>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Bluetooth Printer select karein'),
+          content: SizedBox(width: double.maxFinite, child: ListView(shrinkWrap: true, children: paired.map((d) => ListTile(
+            leading: const Icon(Icons.print), title: Text(d.name), subtitle: Text(d.macAdress), onTap: () => Navigator.pop(ctx, d),
+          )).toList())),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))],
+        ));
       }
-
-      // Purana stuck Bluetooth session clear karke fresh SPP connection banayein.
+      if (selected == null) return;
       try { await PrintBluetoothThermal.disconnect; } catch (_) {}
-      final connected = await PrintBluetoothThermal.connect(
-        macPrinterAddress: selected.macAdress,
-      ).timeout(const Duration(seconds: 25), onTimeout: () => false);
-
-      if (!connected) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected!.name} connect nahi hua. Printer ON rakhein aur phone Bluetooth Settings mein paired status check karein.')),
-        );
-        return;
-      }
-
+      final ok = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress).timeout(const Duration(seconds: 25), onTimeout: () => false);
+      if (!ok) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" connect nahi hua. Android Bluetooth Settings mein is device ko Forget karke dobara Pair karein.'))); return; }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', selected.macAdress);
       await prefs.setString('fns_pos_printer_name', selected.name);
-      if (mounted) {
-        setState(() {
-          selectedPrinterMac = selected!.macAdress;
-          selectedPrinterName = selected!.name;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} successfully connect ho gaya.')),
-        );
-      }
+      if (mounted) { setState(() { selectedPrinterMac = selected!.macAdress; selectedPrinterName = selected!.name; }); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" successfully connect ho gaya.'))); }
     } on TimeoutException {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bluetooth response nahi de raha. Printer ko OFF/ON karke dobara connect karein.')),
-      );
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Printer connection error: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => printerConnecting = false);
-    }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bluetooth printer response nahi de raha. Printer aur phone ka Bluetooth OFF/ON karke dobara try karein.')));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bluetooth error: $e'))); }
+    finally { if (mounted) setState(() => printerConnecting = false); }
   }
 
   Future<void> testThermalPrinter() async {
