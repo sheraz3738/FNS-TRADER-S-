@@ -239,14 +239,14 @@ jobs:
           test -n "$POS_KEY_ALIAS"
           printf '%s' "$POS_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
-          "$APKSIGNER" sign \\
-            --ks "$KEYSTORE" \\
-            --ks-pass env:POS_KEYSTORE_PASSWORD \\
-            --ks-key-alias "$POS_KEY_ALIAS" \\
-            --key-pass env:POS_KEYSTORE_PASSWORD \\
-            --v1-signing-enabled true \\
-            --v2-signing-enabled true \\
-            --v3-signing-enabled true \\
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-pass env:POS_KEYSTORE_PASSWORD \
+            --ks-key-alias "$POS_KEY_ALIAS" \
+            --key-pass env:POS_KEYSTORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
             --out "$APK.signed.apk" "$APK"
           mv "$APK.signed.apk" "$APK"
           rm -f "$KEYSTORE"
