@@ -457,24 +457,21 @@ class _AdminScreenState extends State<AdminScreen> {
       if (printPhone.isNotEmpty) bytes.addAll(generator.text('Mobile: $printPhone', styles: const PosStyles(fontType: PosFontType.fontB)));
       if (printAddress.isNotEmpty) bytes.addAll(generator.text('Address: $printAddress', styles: const PosStyles(fontType: PosFontType.fontB)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('QTY | ITEM | RATE | TAX | DISC | AMOUNT', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('QTY | ITEM | RATE | DISC | AMOUNT', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
       for (var i = 0; i < items.length; i++) {
         final item = items[i];
         final qty = (item['qty'] as num?)?.toInt() ?? 0;
         final rate = (item['price'] as num?)?.toInt() ?? 0;
         final amount = (item['amount'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        final itemTax = (item['taxAmount'] as num?)?.toInt() ?? 0;
         bytes.addAll(generator.text('[${(i + 1).toString().padLeft(2, '0')}] ${item['name']}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('QTY $qty | RATE $rate | TAX $itemTax', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('QTY $qty | RATE $rate', styles: const PosStyles(fontType: PosFontType.fontB)));
         bytes.addAll(generator.text('DISC $itemDiscount | AMOUNT $amount', styles: const PosStyles(fontType: PosFontType.fontB)));
       }
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Subtotal: Rs. $billSubtotal', styles: const PosStyles(align: PosAlign.right)));
-      if (itemDiscounts > 0) bytes.addAll(generator.text('Item discount: Rs. $itemDiscounts', styles: const PosStyles(align: PosAlign.right)));
-      if (billDiscount > 0) bytes.addAll(generator.text('Bill discount: Rs. $billDiscount', styles: const PosStyles(align: PosAlign.right)));
-      if (taxAmount > 0) bytes.addAll(generator.text('Advance Tax (${taxPercent.toStringAsFixed(2)}%): Rs. $taxAmount', styles: const PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('[ NET AMOUNT: Rs. $total ]', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('TOTAL: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('Cash Received: Rs. 0', styles: const PosStyles(align: PosAlign.right)));
+      bytes.addAll(generator.text('Balance: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true)));
       bytes.addAll(generator.feed(2));
       bytes.addAll(generator.text('Please check goods & expiry date.', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.text('No responsibility after delivery.', styles: const PosStyles(align: PosAlign.center)));
