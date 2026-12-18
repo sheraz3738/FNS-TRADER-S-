@@ -580,8 +580,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Customer Name: ${invoice['customerName'] ?? ''}'),pw.Text('Address: ${invoice['address'] ?? ''}'),pw.Text('Phone: ${invoice['phone'] ?? ''}'),
           pw.SizedBox(height:8),
           pw.TableHelper.fromTextArray(
-            headers:['S.No','Qty','Item Name','Rate','Discount','Amount'],
-            data:[for(var i=0;i<items.length;i++) ['[${i+1}]',items[i]['qty'].toString(),items[i]['name'].toString(),'Rs. ${items[i]['price']}','Rs. ${items[i]['itemDiscount']}','Rs. ${items[i]['amount']}']],
+            headers:['Qty','Item Name','Rate','Discount','Amount'],
+            data:[for(final item in items) [item['qty'].toString(),item['name'].toString(),'Rs. ${item['price']}','Rs. ${item['itemDiscount']}','Rs. ${item['amount']}']],
             headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
