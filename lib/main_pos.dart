@@ -140,7 +140,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
         if (!await PrintBluetoothThermal.bluetoothEnabled) { await _sendToPage({'connected': printerConnected, 'message': 'Mobile ka Bluetooth ON karein.'}); return; }
         final paired = await PrintBluetoothThermal.pairedBluetooths;
         final devices = paired.map((d) => {'name': d.name, 'mac': d.macAdress}).toList();
-        await _sendToPage({'connected': printerConnected, 'message': 'Paired devices: \${devices.length}', 'devices': devices});
+        await _sendToPage({'connected': printerConnected, 'message': 'Paired devices: ' + devices.length.toString(), 'devices': devices});
       } else if (action == 'connect') {
         final scanPermission = await Permission.bluetoothScan.request();
         final permission = await Permission.bluetoothConnect.request();
