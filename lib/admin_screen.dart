@@ -423,7 +423,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = (item['price'] as num?)?.toInt() ?? 0;
         final amount = (item['amount'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        bytes.addAll(generator.text('[${i + 1}] ${item['name']}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('[${(i + 1).toString().padLeft(2, '0')}] ${item['name']}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
         bytes.addAll(generator.text('[QTY: $qty] [RATE: $rate] [DISC: $itemDiscount] [TOTAL: $amount]', styles: const PosStyles(fontType: PosFontType.fontB)));
       }
       bytes.addAll(generator.hr());
@@ -487,7 +487,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Invoice: $invNo'), pw.Text('Date: ${now.toString().substring(0,16)}'),
           pw.Text('Customer: ${customer.text}'), pw.Text('Phone: ${phone.text}'), pw.Text('Address: ${address.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Discount','Total'], data:[for(int i=0;i<items.length;i++) [ '[${i+1}]','[${items[i]['name']}]','[${items[i]['qty']}]','[Rs. ${items[i]['price']}]','[Rs. ${items[i]['itemDiscount']}]','[Rs. ${items[i]['amount']}]']]),
+          pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Discount','Total'], data:[for(int i=0;i<items.length;i++) [ '[${(i+1).toString().padLeft(2,'0')}]','[${items[i]['name']}]','[${items[i]['qty']}]','[Rs. ${items[i]['price']}]','[Rs. ${items[i]['itemDiscount']}]','[Rs. ${items[i]['amount']}]']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('Subtotal: Rs. $subtotal'), pw.Text('Item discounts: Rs. $itemDiscountTotal'), pw.Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}'),
             pw.Text('Advance Tax (${advanceTaxRate.toStringAsFixed(2)}%): Rs. $advanceTaxAmount'),
@@ -756,7 +756,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       );
     }),
-    field(discount,'Additional bill discount (Rs.)',type:TextInputType.number),
+    TextField(controller:discount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Additional bill discount (Rs.)',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
     Text('Subtotal (before discounts): Rs. $subtotal',style:const TextStyle(fontSize:16)),
     Text('Item discounts: Rs. $itemDiscountTotal',style:const TextStyle(fontSize:16)),
     Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}',style:const TextStyle(fontSize:16)),
