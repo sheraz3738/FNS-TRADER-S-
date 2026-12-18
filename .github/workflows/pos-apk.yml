@@ -224,30 +224,32 @@ jobs:
       - name: Build POS APK
         run: flutter build apk --release --target lib/main_pos.dart
 
-      - name: Re-sign APK for broad Android installer compatibility (V1 + V2)
+      - name: Sign POS APK with permanent FNS release key (V1 + V2 + V3)
+        env:
+          POS_KEYSTORE_BASE64: ${{ secrets.POS_KEYSTORE_BASE64 }}
+          POS_KEYSTORE_PASSWORD: ${{ secrets.POS_KEYSTORE_PASSWORD }}
+          POS_KEY_ALIAS: ${{ secrets.POS_KEY_ALIAS }}
         run: |
-          set -e
+          set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
+          KEYSTORE="$RUNNER_TEMP/fns-pos-release.jks"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -noprompt \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
-          fi
-          "$APKSIGNER" sign \
-            --ks "$HOME/.android/debug.keystore" \
-            --ks-pass pass:android \
-            --ks-key-alias androiddebugkey \
-            --key-pass pass:android \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --out "$APK.compat.apk" "$APK"
-          mv "$APK.compat.apk" "$APK"
+          test -n "$POS_KEYSTORE_BASE64"
+          test -n "$POS_KEYSTORE_PASSWORD"
+          test -n "$POS_KEY_ALIAS"
+          printf '%s' "$POS_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          "$APKSIGNER" sign \\
+            --ks "$KEYSTORE" \\
+            --ks-pass env:POS_KEYSTORE_PASSWORD \\
+            --ks-key-alias "$POS_KEY_ALIAS" \\
+            --key-pass env:POS_KEYSTORE_PASSWORD \\
+            --v1-signing-enabled true \\
+            --v2-signing-enabled true \\
+            --v3-signing-enabled true \\
+            --out "$APK.signed.apk" "$APK"
+          mv "$APK.signed.apk" "$APK"
+          rm -f "$KEYSTORE"
       - name: Verify Gradle release APK signatures and package
         run: |
           set -e
