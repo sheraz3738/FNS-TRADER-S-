@@ -131,18 +131,27 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
     } catch (e) { await _sendToPage({'connected': printerConnected, 'message': 'Printer error: $e'}); }
   }
 
-  Future<void> _back() async {
-    if (await controller.canGoBack()) {
-      await controller.goBack();
-    } else if (mounted) {
-      SystemNavigator.pop();
+  Future<void> _confirmExit() async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit FNS POS?'),
+        content: const Text('Kya aap application band karna chahte hain?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('No')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Yes')),
+        ],
+      ),
+    );
+    if (shouldExit == true) {
+      await SystemNavigator.pop();
     }
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
-    onPopInvokedWithResult: (didPop, result) { if (!didPop) _back(); },
+    onPopInvokedWithResult: (didPop, result) { if (!didPop) _confirmExit(); },
     child: Scaffold(body: SafeArea(child: Stack(children: [
       WebViewWidget(controller: controller),
       if (loading) const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(color: Color(0xFF087A4B))),
