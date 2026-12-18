@@ -170,7 +170,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const totals=cells('.receipt-total > *');
    const head=root.querySelector('.receipt-head');
    const logo=head?.querySelector('img')?.src||'';
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[1]?.innerText||'',phone:head?.children[2]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',logo,meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[2]?.innerText||'',phone:head?.children[3]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',logo,meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
   }
   else if(oldPrintBill){oldPrintBill(format);}else{window.print();}
  };
@@ -220,7 +220,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final ok = await PrintBluetoothThermal.writeString(printText: PrintTextSize(size: 2, text: "FNS TRADER'S\nPOS PRINTER TEST\n80mm Thermal Printer\n\n\n"));
         await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
       } else if (action == 'printReceipt') {
-        if (!await _ensurePrinterConnected()) { await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
+        printerBusy = true;
+        if (!await _ensurePrinterConnected()) { printerBusy = false; { await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
         final profile = await CapabilityProfile.load();
         final generator = Generator(PaperSize.mm80, profile);
         final bytes = <int>[]..addAll(generator.reset());
@@ -269,11 +270,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         }
         for(final value in (data['totals'] as List? ?? const [])) bytes.addAll(generator.text(value.toString(),styles:const PosStyles(align:PosAlign.right,bold:true)));
         bytes.addAll(generator.hr());
-        for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text(line,styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
+        for(final line in (data['footer'] ?? '').toString().split('\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text(line,styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
         if((data['tagline'] ?? '').toString().trim().isNotEmpty) bytes.addAll(generator.text(data['tagline'].toString(),styles:const PosStyles(align:PosAlign.center,bold:true)));
         bytes.addAll(generator.feed(3));
         final ok=await PrintBluetoothThermal.writeBytes(bytes);
-        await _sendToPage({'connected':ok,'message':ok?'Logo aur formatted invoice printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
+        printerBusy = false;
+        await _sendToPage({'connected':ok,'busy':false,'message':ok?'Formatted invoice printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
       }
     } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
   }
