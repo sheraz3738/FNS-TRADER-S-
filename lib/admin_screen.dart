@@ -1466,7 +1466,29 @@ class _AdminScreenState extends State<AdminScreen> {
     },
   );
 
-  @override Widget build(BuildContext context)=>Scaffold(
+  Future<void> _confirmAppExit() async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit FNS Admin?'),
+        content: const Text('Kya aap application band karna chahte hain?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('No')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Yes')),
+        ],
+      ),
+    );
+    if (shouldExit == true) {
+      await SystemNavigator.pop();
+    }
+  }
+
+  @override Widget build(BuildContext context)=>PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) _confirmAppExit();
+    },
+    child: Scaffold(
     backgroundColor:const Color(0xFFF5F5F5),
     body:SafeArea(child:Column(children:[
       header(),
@@ -1488,5 +1510,5 @@ class _AdminScreenState extends State<AdminScreen> {
       NavigationDestination(icon:Icon(Icons.backup),label:'Backup'),
       NavigationDestination(icon:Icon(Icons.settings),label:'Settings'),
     ]),
-  );
+  ));
 }
