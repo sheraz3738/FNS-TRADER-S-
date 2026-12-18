@@ -236,6 +236,13 @@ class _AdminScreenState extends State<AdminScreen> {
     final price = TextEditingController(text: (data?['retailPrice'] ?? data?['price'] ?? '').toString());
     final stock = TextEditingController(text: data?['stock']?.toString() ?? '0');
     final lowStock = TextEditingController(text: (data?['lowStock'] ?? 5).toString());
+    final contentSize = TextEditingController(text: (data?['contentSize'] ?? '').toString());
+    final contentUnit = TextEditingController(text: (data?['contentUnit'] ?? 'ml').toString());
+    final baseUnit = TextEditingController(text: (data?['baseUnit'] ?? '').toString());
+    final pack = TextEditingController(text: (data?['pack'] ?? '').toString());
+    final unitsPerStrip = TextEditingController(text: (data?['unitsPerStrip'] ?? 10).toString());
+    final stripsPerBox = TextEditingController(text: (data?['stripsPerBox'] ?? '').toString());
+    final looseRate = TextEditingController(text: (data?['looseRate'] ?? data?['netRate'] ?? '').toString());
     String category = productCategories.contains(data?['category']) ? data!['category'].toString() : 'Other';
     String? imageUrl = data?['imageUrl']?.toString();
     Uint8List? bytes;
@@ -256,13 +263,33 @@ class _AdminScreenState extends State<AdminScreen> {
           value: category,
           decoration: const InputDecoration(labelText: 'Category'),
           items: productCategories.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-          onChanged: saving ? null : (value) { if (value != null) setD(() => category = value); },
+          onChanged: saving ? null : (value) { if (value != null) setD(() { category = value; if (value == 'Syrup') { baseUnit.text = 'ml'; pack.text = 'Bottle'; } else if (value == 'Tablet') { baseUnit.text = 'tablet'; } else if (value == 'Capsule') { baseUnit.text = 'capsule'; } }); },
         ),
         TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'MRP / Retail Price (Rs.)')),
         TextField(controller: netRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Sale Rate (Rs.)')),
         TextField(controller: discountRate, keyboardType: const TextInputType.numberWithOptions(decimal: false), decoration: const InputDecoration(labelText: 'Customer discount per item (Rs.)')),
         TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Item Quantity / Stock')),
         TextField(controller: lowStock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Low Stock Alert Quantity')),
+        if (category == 'Syrup') ...[
+          TextField(controller: contentSize, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bottle Size (ml)')),
+          TextField(controller: baseUnit, decoration: const InputDecoration(labelText: 'Stock Unit (ml)')),
+          TextField(controller: looseRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Loose Sale Rate (Rs. per ml)')),
+        ] else if (category == 'Tablet' || category == 'Capsule') ...[
+          TextField(controller: unitsPerStrip, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: category == 'Tablet' ? 'Tablets per Strip' : 'Capsules per Strip')),
+          TextField(controller: stripsPerBox, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Strips per Box')),
+          Builder(builder: (_) { final units = (int.tryParse(unitsPerStrip.text) ?? 0) * (int.tryParse(stripsPerBox.text) ?? 0); return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Total units per box: $units')); }),
+          TextField(controller: baseUnit, decoration: InputDecoration(labelText: category == 'Tablet' ? 'Stock / Loose Unit (tablet)' : 'Stock / Loose Unit (capsule)')),
+          TextField(controller: looseRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Loose Sale Rate (Rs. per tablet/capsule)')),
+        ] else if (category == 'Injection') ...[
+          TextField(controller: contentSize, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Injection Volume / Content')),
+          TextField(controller: contentUnit, decoration: const InputDecoration(labelText: 'Content Unit (e.g. ml)')),
+          TextField(controller: baseUnit, decoration: const InputDecoration(labelText: 'Stock Unit (e.g. vial)')),
+        ] else ...[
+          TextField(controller: pack, decoration: const InputDecoration(labelText: 'Packing / Sale Unit (e.g. Box, Bottle, Piece)')),
+          TextField(controller: unitsPerStrip, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Units in One Pack')),
+          TextField(controller: baseUnit, decoration: const InputDecoration(labelText: 'Stock / Loose Sale Unit')),
+          TextField(controller: looseRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Loose Sale Rate (Rs. per unit)')),
+        ],
       ])),
       actions: [
         TextButton(onPressed: saving ? null : ()=>Navigator.pop(ctx), child: const Text('Cancel')),
@@ -282,7 +309,7 @@ class _AdminScreenState extends State<AdminScreen> {
               await ref.putData(bytes!, SettableMetadata(contentType: 'image/jpeg'));
               imageUrl = await ref.getDownloadURL();
             }
-            final payload = <String,dynamic>{'name':name.text.trim(),'barcode':barcode.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'stock':s,'lowStock':low,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
+            final payload = <String,dynamic>{'name':name.text.trim(),'barcode':barcode.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'stock':s,'lowStock':low,'contentSize':double.tryParse(contentSize.text.trim()) ?? 0,'contentUnit':contentUnit.text.trim(),'baseUnit':baseUnit.text.trim(),'pack':pack.text.trim(),'unitsPerStrip':int.tryParse(unitsPerStrip.text.trim()) ?? 0,'stripsPerBox':int.tryParse(stripsPerBox.text.trim()) ?? 0,'unitsPerBox':(int.tryParse(unitsPerStrip.text.trim()) ?? 0)*(int.tryParse(stripsPerBox.text.trim()) ?? 0),'unitsPerPack':int.tryParse(unitsPerStrip.text.trim()) ?? 1,'looseRate':double.tryParse(looseRate.text.trim()) ?? n,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
             if (id == null) { payload['createdAt'] = FieldValue.serverTimestamp(); await FirebaseFirestore.instance.collection('products').add(payload); }
             else { await FirebaseFirestore.instance.collection('products').doc(id).update(payload); }
             if (ctx.mounted) Navigator.pop(ctx);
@@ -293,7 +320,7 @@ class _AdminScreenState extends State<AdminScreen> {
         }, child: saving ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)) : const Text('Save')),
       ],
     )));
-    name.dispose(); barcode.dispose(); price.dispose(); netRate.dispose(); discountRate.dispose(); stock.dispose(); lowStock.dispose();
+    name.dispose(); barcode.dispose(); price.dispose(); netRate.dispose(); discountRate.dispose(); stock.dispose(); lowStock.dispose(); contentSize.dispose(); contentUnit.dispose(); baseUnit.dispose(); pack.dispose(); unitsPerStrip.dispose(); stripsPerBox.dispose(); looseRate.dispose();
   }
 
   Future<void> deleteProduct(String id, Map<String,dynamic> data) async {
