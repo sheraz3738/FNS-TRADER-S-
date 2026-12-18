@@ -6,6 +6,7 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,9 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
   late final WebViewController controller;
   bool loading = true;
   bool printerConnected = false;
+  String? savedPrinterMac;
+  String? savedPrinterName;
+  bool printerBusy = false;
   String? error;
   static const posUrl = "https://sheraz3738.github.io/FNS-TRADER-S-/pos/";
 
@@ -45,7 +49,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
       ..addJavaScriptChannel('FnsPrinter', onMessageReceived: _handlePrinterMessage)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) { if (mounted) setState(() { loading = true; error = null; }); },
-        onPageFinished: (_) { if (mounted) setState(() => loading = false); _installPrinterPanel(); },
+        onPageFinished: (_) async { if (mounted) setState(() => loading = false); await _installPrinterPanel(); await _restorePrinterConnection(); },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() { loading = false; error = e.description; });
         },
@@ -57,6 +61,28 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
   Future<void> _sendToPage(Map<String, dynamic> data) async {
     final encoded = jsonEncode(data);
     await controller.runJavaScript('window.fnsPrinterResult && window.fnsPrinterResult($encoded);');
+  }
+
+  Future<void> _restorePrinterConnection() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mac = prefs.getString('fns_pos_printer_mac');
+      savedPrinterMac = mac; savedPrinterName = prefs.getString('fns_pos_printer_name');
+      if (mac == null || mac.isEmpty || !await PrintBluetoothThermal.bluetoothEnabled) return;
+      var connected = await PrintBluetoothThermal.connectionStatus;
+      if (!connected) connected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
+      printerConnected = connected;
+      if (mounted) await _sendToPage({'connected': connected, 'message': connected ? 'Saved printer dobara connect ho gaya.' : 'Saved printer reconnect nahi hua. Find Paired Printer se try karein.'});
+    } catch (_) { printerConnected = false; }
+  }
+
+  Future<bool> _ensurePrinterConnected() async {
+    var connected = await PrintBluetoothThermal.connectionStatus;
+    if (!connected && savedPrinterMac != null && savedPrinterMac!.isNotEmpty && await PrintBluetoothThermal.bluetoothEnabled) {
+      connected = await PrintBluetoothThermal.connect(macPrinterAddress: savedPrinterMac!).timeout(const Duration(seconds: 20), onTimeout: () => false);
+    }
+    printerConnected = connected;
+    return connected;
   }
 
   Future<void> _installPrinterPanel() async {
@@ -119,20 +145,30 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
         final scanPermission = await Permission.bluetoothScan.request();
         final permission = await Permission.bluetoothConnect.request();
         if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Bluetooth permission allow nahi hui.'}); return; }
-        await _sendToPage({'connected': false, 'busy': true, 'message': 'Connecting to ${data['name'] ?? 'printer'}...'});
-        final ok = await PrintBluetoothThermal.connect(macPrinterAddress: data['mac'].toString()).timeout(const Duration(seconds: 15), onTimeout: () => false);
+        if (printerBusy) return;
+        printerBusy = true;
+        await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Connecting to ' + (data['name'] ?? 'printer').toString() + '...'});
+        var ok = await PrintBluetoothThermal.connectionStatus;
+        if (!ok) ok = await PrintBluetoothThermal.connect(macPrinterAddress: data['mac'].toString()).timeout(const Duration(seconds: 20), onTimeout: () => false);
         printerConnected = ok;
-        await _sendToPage({'connected': ok, 'message': ok ? 'Printer connect ho gaya.' : 'Printer connect nahi hua. Printer ON aur paired hona chahiye.'});
+        if (ok) {
+          savedPrinterMac = data['mac'].toString(); savedPrinterName = (data['name'] ?? 'Bluetooth Printer').toString();
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('fns_pos_printer_mac', savedPrinterMac!); await prefs.setString('fns_pos_printer_name', savedPrinterName!);
+        }
+        printerBusy = false;
+        await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Printer connect ho gaya aur save bhi ho gaya.' : 'Printer connect nahi hua. Printer ON aur paired hona chahiye.'});
       } else if (action == 'disconnect') {
-        await PrintBluetoothThermal.disconnect; printerConnected = false;
-        await _sendToPage({'connected': false, 'message': 'Printer disconnect ho gaya.'});
+        await PrintBluetoothThermal.disconnect; printerConnected = false; savedPrinterMac = null; savedPrinterName = null;
+        final prefs = await SharedPreferences.getInstance(); await prefs.remove('fns_pos_printer_mac'); await prefs.remove('fns_pos_printer_name');
+        await _sendToPage({'connected': false, 'message': 'Printer disconnect ho gaya. Auto reconnect band kar diya gaya.'});
       } else if (action == 'test') {
-        final connected = await PrintBluetoothThermal.connectionStatus;
-        if (!connected) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Dobara connect karein.'}); return; }
+        final connected = await _ensurePrinterConnected();
+        if (!connected) { await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Dobara connect karein.'}); return; }
         final ok = await PrintBluetoothThermal.writeString(printText: PrintTextSize(size: 2, text: "FNS TRADER'S\nPOS PRINTER TEST\n80mm Thermal Printer\n\n\n"));
         await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
       } else if (action == 'printReceipt') {
-        if (!await PrintBluetoothThermal.connectionStatus) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
+        if (!await _ensurePrinterConnected()) { await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
         final profile = await CapabilityProfile.load();
         final generator = Generator(PaperSize.mm80, profile);
         final bytes = <int>[]..addAll(generator.reset());
