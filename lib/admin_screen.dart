@@ -57,6 +57,7 @@ class _AdminScreenState extends State<AdminScreen> {
   final phone = TextEditingController();
   final address = TextEditingController();
   final discount = TextEditingController(text: '0');
+  final advanceTaxPercent = TextEditingController(text: '0.5');
   bool busy = false;
   String? selectedPrinterMac;
   String? selectedPrinterName;
@@ -65,7 +66,7 @@ class _AdminScreenState extends State<AdminScreen> {
   @override void dispose() {
     welcomeTimer?.cancel();
     welcomeController.dispose();
-    customer.dispose(); phone.dispose(); address.dispose(); discount.dispose(); super.dispose();
+    customer.dispose(); phone.dispose(); address.dispose(); discount.dispose(); advanceTaxPercent.dispose(); super.dispose();
   }
 
   Widget header() => StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(stream: FirebaseFirestore.instance.collection('app_settings').doc('business').snapshots(), builder: (context, snap) { final logoUrl=(snap.data?.data()?['logoUrl'] ?? '').toString(); return Column(children: [
@@ -310,7 +311,10 @@ class _AdminScreenState extends State<AdminScreen> {
 
   int get subtotal => cart.values.fold(0, (n,p)=>n+(p['price'] as int)*(p['qty'] as int));
   int get itemDiscountTotal => cart.values.fold(0, (n,p)=>n+(((p['itemDiscount'] ?? 0) as num).toInt()*(p['qty'] as int)));
-  int get finalTotal => (subtotal - itemDiscountTotal - (int.tryParse(discount.text) ?? 0)).clamp(0, 1<<31);
+  int get taxableTotal => (subtotal - itemDiscountTotal - (int.tryParse(discount.text) ?? 0)).clamp(0, 1<<31);
+  double get advanceTaxRate => (double.tryParse(advanceTaxPercent.text) ?? 0).clamp(0, 100).toDouble();
+  int get advanceTaxAmount => (taxableTotal * advanceTaxRate / 100).round();
+  int get finalTotal => taxableTotal + advanceTaxAmount;
 
   Future<bool> _printThermalDirect({
     required String businessName,
@@ -324,6 +328,8 @@ class _AdminScreenState extends State<AdminScreen> {
     required int itemDiscounts,
     required int billDiscount,
     required int total,
+    double taxPercent = 0,
+    int taxAmount = 0,
     String logoUrl = '',
     String customerName = '',
     String customerPhone = '',
@@ -424,7 +430,8 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('Subtotal: Rs. $billSubtotal', styles: const PosStyles(align: PosAlign.right)));
       if (itemDiscounts > 0) bytes.addAll(generator.text('Item discount: Rs. $itemDiscounts', styles: const PosStyles(align: PosAlign.right)));
       if (billDiscount > 0) bytes.addAll(generator.text('Bill discount: Rs. $billDiscount', styles: const PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('[ GRAND TOTAL: Rs. $total ]', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
+      if (taxAmount > 0) bytes.addAll(generator.text('Advance Tax (${taxPercent.toStringAsFixed(2)}%): Rs. $taxAmount', styles: const PosStyles(align: PosAlign.right)));
+      bytes.addAll(generator.text('[ NET AMOUNT: Rs. $total ]', styles: const PosStyles(align: PosAlign.right, bold: true, fontType: PosFontType.fontB)));
       bytes.addAll(generator.feed(3));
       bytes.addAll(generator.text('Thank you for your order!', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.feed(3));
@@ -466,7 +473,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final invNo = invoiceNumber.toString();
       await FirebaseFirestore.instance.collection('invoices').add({
         'invoiceNo':invNo,'customerName':customer.text.trim(),'phone':phone.text.trim(),'address':address.text.trim(),
-        'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'total':finalTotal,
+        'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'advanceTaxPercent':advanceTaxRate,'advanceTaxAmount':advanceTaxAmount,'total':finalTotal,
         'createdAt':FieldValue.serverTimestamp(),
       });
       Uint8List? logoBytes;
@@ -483,7 +490,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Discount','Total'], data:[for(int i=0;i<items.length;i++) [ '[${i+1}]','[${items[i]['name']}]','[${items[i]['qty']}]','[Rs. ${items[i]['price']}]','[Rs. ${items[i]['itemDiscount']}]','[Rs. ${items[i]['amount']}]']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('Subtotal: Rs. $subtotal'), pw.Text('Item discounts: Rs. $itemDiscountTotal'), pw.Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}'),
-            pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
+            pw.Text('Advance Tax (${advanceTaxRate.toStringAsFixed(2)}%): Rs. $advanceTaxAmount'),
+            pw.Text('NET AMOUNT: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16,color:PdfColors.red)),
           ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Thank you for your business')),
         ])));
       var printSucceeded = false;
@@ -501,6 +509,8 @@ class _AdminScreenState extends State<AdminScreen> {
           itemDiscounts: itemDiscountTotal,
           billDiscount: int.tryParse(discount.text) ?? 0,
           total: finalTotal,
+          taxPercent: advanceTaxRate,
+          taxAmount: advanceTaxAmount,
         );
       } else {
         await Printing.layoutPdf(onLayout: (_) async => doc.save());
@@ -532,6 +542,8 @@ class _AdminScreenState extends State<AdminScreen> {
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
       final billDiscValue = (invoice['discount'] ?? 0) as num;
       final totalValue = (invoice['total'] ?? 0) as num;
+      final taxPercentValue = (invoice['advanceTaxPercent'] ?? 0) as num;
+      final taxAmountValue = (invoice['advanceTaxAmount'] ?? 0) as num;
       final rawDate = invoice['createdAt'];
       final date = rawDate is Timestamp ? rawDate.toDate() : DateTime.now();
       final invNo = (invoice['invoiceNo'] ?? '-').toString();
@@ -545,6 +557,7 @@ class _AdminScreenState extends State<AdminScreen> {
           invoiceNo:invNo,date:date,items:items,
           billSubtotal:subtotalValue.toInt(),itemDiscounts:itemDiscValue.toInt(),
           billDiscount:billDiscValue.toInt(),total:totalValue.toInt(),
+          taxPercent:taxPercentValue.toDouble(),taxAmount:taxAmountValue.toInt(),
           customerName:(invoice['customerName'] ?? '').toString(),
           customerPhone:(invoice['phone'] ?? '').toString(),
           customerAddress:(invoice['address'] ?? '').toString(),
@@ -568,7 +581,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('Subtotal: Rs. ${subtotalValue.toInt()}'),pw.Text('Item discount: Rs. ${itemDiscValue.toInt()}'),pw.Text('Bill discount: Rs. ${billDiscValue.toInt()}'),
-            pw.Text('TOTAL: Rs. ${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
+            pw.Text('Advance Tax (${taxPercentValue.toStringAsFixed(2)}%): Rs. ${taxAmountValue.toInt()}'),
+            pw.Text('NET AMOUNT: Rs. ${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14,color:PdfColors.red)),
           ])),
         ])));
         await Printing.layoutPdf(onLayout:(_) async=>pdf.save());
@@ -746,7 +760,9 @@ class _AdminScreenState extends State<AdminScreen> {
     Text('Subtotal (before discounts): Rs. $subtotal',style:const TextStyle(fontSize:16)),
     Text('Item discounts: Rs. $itemDiscountTotal',style:const TextStyle(fontSize:16)),
     Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}',style:const TextStyle(fontSize:16)),
-    Text('Final Total: Rs. $finalTotal',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+    TextField(controller:advanceTaxPercent,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Advance Tax (%)',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
+    Text('Advance Tax: Rs. $advanceTaxAmount',style:const TextStyle(fontSize:16)),
+    Text('Net Amount: Rs. $finalTotal',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:Colors.red)),
     const SizedBox(height:12),FilledButton.icon(onPressed:busy?null:()=>checkout(false),icon:const Icon(Icons.print),label:Text(busy?'Please wait...':'Save & Print A4')),
     OutlinedButton.icon(onPressed:busy?null:()=>checkout(true),icon:const Icon(Icons.receipt_long),label:const Text('Save & Print Thermal 80mm')),
   ]);
@@ -1030,6 +1046,9 @@ class _AdminScreenState extends State<AdminScreen> {
     final itemCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '1');
     final rateCtrl = TextEditingController(text: '0');
+    final retailCtrl = TextEditingController(text: '0');
+    final tpPercentCtrl = TextEditingController(text: '15');
+    final discountPercentCtrl = TextEditingController(text: '0');
     final partyCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     String? productId;
@@ -1059,6 +1078,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         productName = (d.data()['name'] ?? 'Item').toString();
                         final currentRate = type == 'sale' ? (d.data()['netRate'] ?? d.data()['price']) : d.data()['purchaseRate'];
                         rateCtrl.text = (currentRate ?? 0).toString();
+                        if (type == 'purchase') retailCtrl.text = ((d.data()['price'] ?? 0) as num).toString();
                       });
                     },
                   );
@@ -1067,7 +1087,14 @@ class _AdminScreenState extends State<AdminScreen> {
             if (type == 'purchase' || type == 'expense')
               TextField(controller: partyCtrl, decoration: InputDecoration(labelText: type == 'purchase' ? 'Supplier name' : 'Expense type / details')),
             if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
-            TextField(controller: rateCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: type == 'expense' ? 'Expense amount (Rs.)' : type == 'purchase' ? 'Purchase rate per item (Rs.)' : 'Sale rate per item (Rs.)')),
+            if (type == 'purchase') ...[
+              TextField(controller: retailCtrl, readOnly: true, decoration: const InputDecoration(labelText: 'Retail Price (Rs.)')),
+              TextField(controller: tpPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) => setD(() {})),
+              Builder(builder: (_) { final retail = double.tryParse(retailCtrl.text) ?? 0; final pct = (double.tryParse(tpPercentCtrl.text) ?? 0).clamp(0,100); return Text('TP deduction: Rs. ${(retail*pct/100).toStringAsFixed(2)}'); }),
+              TextField(controller: discountPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra Discount (%)'), onChanged: (_) => setD(() {})),
+              Builder(builder: (_) { final retail = double.tryParse(retailCtrl.text) ?? 0; final tp = (double.tryParse(tpPercentCtrl.text) ?? 0).clamp(0,100); final disc = (double.tryParse(discountPercentCtrl.text) ?? 0).clamp(0,100); final afterTp = retail*(1-tp/100); final discAmount = afterTp*disc/100; return Text('Extra discount: Rs. ${discAmount.toStringAsFixed(2)}  |  Net purchase rate: Rs. ${(afterTp-discAmount).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.bold)); }),
+            ] else
+              TextField(controller: rateCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: type == 'expense' ? 'Expense amount (Rs.)' : 'Sale rate per item (Rs.)')),
             TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: 'Notes (optional)')),
           ])),
           actions: [
@@ -1075,8 +1102,14 @@ class _AdminScreenState extends State<AdminScreen> {
             FilledButton(
               onPressed: saving ? null : () async {
                 final qty = int.tryParse(qtyCtrl.text.trim());
-                final rate = double.tryParse(rateCtrl.text.trim());
-                if (rate == null || rate < 0 || (type != 'expense' && (productId == null || qty == null || qty <= 0)) || (type == 'expense' && partyCtrl.text.trim().isEmpty)) {
+                final tpPct = (double.tryParse(tpPercentCtrl.text.trim()) ?? 0).clamp(0,100).toDouble();
+                final discountPct = (double.tryParse(discountPercentCtrl.text.trim()) ?? 0).clamp(0,100).toDouble();
+                final retailPrice = double.tryParse(retailCtrl.text.trim()) ?? 0;
+                final tpAmount = retailPrice * tpPct / 100;
+                final afterTp = retailPrice - tpAmount;
+                final discountAmount = afterTp * discountPct / 100;
+                final rate = type == 'purchase' ? afterTp - discountAmount : double.tryParse(rateCtrl.text.trim());
+                if (rate == null || rate < 0 || (type == 'purchase' && retailPrice <= 0) || (type != 'expense' && (productId == null || qty == null || qty <= 0)) || (type == 'expense' && partyCtrl.text.trim().isEmpty)) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Item, valid quantity/rate aur required details check karein.')));
                   return;
                 }
@@ -1095,11 +1128,23 @@ class _AdminScreenState extends State<AdminScreen> {
                       if (type == 'sale' && stock < qty!) throw Exception('Stock kam hai. Available: $stock');
                       final newStock = type == 'purchase' ? stock + qty! : stock - qty!;
                       final update = <String,dynamic>{'stock':newStock,'updatedAt':FieldValue.serverTimestamp()};
-                      if (type == 'purchase') update['purchaseRate'] = rate;
+                      if (type == 'purchase') {
+                        update['purchaseRate'] = rate;
+                        update['purchaseRetailPrice'] = retailPrice;
+                        update['purchaseTpPercent'] = tpPct;
+                        update['purchaseTpAmount'] = tpAmount;
+                        update['purchaseDiscountPercent'] = discountPct;
+                        update['purchaseDiscountAmount'] = discountAmount;
+                      }
                       tx.update(ref, update);
                       tx.set(db.collection(type == 'purchase' ? 'purchases' : 'sales').doc(), {
                         'productId':productId,'productName':data['name'] ?? productName ?? 'Item',
                         'quantity':qty,'rate':rate,'amount':qty! * rate,
+                        if (type == 'purchase') 'retailPrice':retailPrice,
+                        if (type == 'purchase') 'tpPercent':tpPct,
+                        if (type == 'purchase') 'tpAmount':tpAmount,
+                        if (type == 'purchase') 'discountPercent':discountPct,
+                        if (type == 'purchase') 'discountAmount':discountAmount,
                         'supplier':type == 'purchase' ? partyCtrl.text.trim() : '',
                         'notes':noteCtrl.text.trim(),'createdAt':FieldValue.serverTimestamp(),
                         if (type == 'sale') 'costRate':(data['purchaseRate'] ?? 0),
@@ -1120,7 +1165,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     );
-    itemCtrl.dispose(); qtyCtrl.dispose(); rateCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
+    itemCtrl.dispose(); qtyCtrl.dispose(); rateCtrl.dispose(); retailCtrl.dispose(); tpPercentCtrl.dispose(); discountPercentCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
   }
 
   Widget inventoryTab() => ListView(
