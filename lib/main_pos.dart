@@ -214,7 +214,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
         final ok=await PrintBluetoothThermal.writeBytes(bytes);
         await _sendToPage({'connected':ok,'message':ok?'Logo aur formatted invoice printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
       }
-    } catch (e) { await _sendToPage({'connected': printerConnected, 'message': 'Printer error: $e'}); }
+    } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
   }
 
   Future<void> _confirmExit() async {
