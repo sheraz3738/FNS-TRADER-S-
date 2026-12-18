@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:image/image.dart' as img;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,7 +93,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
    const rows=Array.from(root.querySelectorAll('.receipt-table tbody tr')).map(tr=>Array.from(tr.querySelectorAll('td')).map(td=>(td.innerText||td.textContent||'').trim()));
    const totals=cells('.receipt-total > *');
    const head=root.querySelector('.receipt-head');
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[1]?.innerText||'',phone:head?.children[2]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
+   const logo=head?.querySelector('img')?.src||'';
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[1]?.innerText||'',phone:head?.children[2]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',logo,meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
   }
   else if(oldPrintBill){oldPrintBill(format);}else{window.print();}
  };
@@ -129,42 +132,51 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
         final ok = await PrintBluetoothThermal.writeString(printText: PrintTextSize(size: 2, text: "FNS TRADER'S\nPOS PRINTER TEST\n80mm Thermal Printer\n\n\n"));
         await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
       } else if (action == 'printReceipt') {
-        final connected = await PrintBluetoothThermal.connectionStatus;
-        if (!connected) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
-        String fit(String value, [int width = 42]) {
-          final clean = value.replaceAll(RegExp(r'[\\r\\n\\t]+'), ' ').trim();
-          return clean.length > width ? clean.substring(0, width) : clean;
+        if (!await PrintBluetoothThermal.connectionStatus) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
+        final profile = await CapabilityProfile.load();
+        final generator = Generator(PaperSize.mm80, profile);
+        final bytes = <int>[]..addAll(generator.reset());
+        final logoUri = (data['logo'] ?? '').toString();
+        if (logoUri.startsWith('data:image/')) {
+          try {
+            final comma = logoUri.indexOf(',');
+            if (comma > 0) {
+              final raw = base64Decode(logoUri.substring(comma + 1));
+              final decoded = img.decodeImage(raw);
+              if (decoded != null) { bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 384), align: PosAlign.center)); bytes.addAll(generator.feed(1)); }
+            }
+          } catch (_) {}
         }
-        final lines = <String>[];
-        if (data['structured'] == true) {
-          const rule = '------------------------------------------';
-          lines.addAll([fit((data['business'] ?? "FNS TRADERS").toString()),fit((data['address'] ?? '').toString()),fit((data['phone'] ?? '').toString()),rule]);
-          for (final value in (data['meta'] as List? ?? const [])) { final line=fit(value.toString()); if(line.isNotEmpty) lines.add(line); }
-          lines.add(rule);
-          final rows = (data['rows'] as List? ?? const []);
-          for (var i=0;i<rows.length;i++) {
-            final row=(rows[i] as List).map((v)=>v.toString()).toList();
-            final qty=row.isNotEmpty?row[0]:'';
-            final name=(row.length>1?row[1]:'Item').replaceFirst(RegExp(r'^\\[\\d+\\]\\s*'), '');
-            final rate=row.length>2?row[2]:'';
-            final discount=row.length>3?row[3]:'';
-            final amount=row.length>4?row[4]:'';
-            lines.add('[${(i+1).toString().padLeft(2,'0')}] ${fit(name,36)}');
-            lines.add('  Qty: ${fit(qty,8)}  Rate: ${fit(rate,12)}');
-            lines.add('  Discount: ${fit(discount,12)}');
-            lines.add('  Amount: ${fit(amount,16)}');
-            lines.add(rule);
-          }
-          for(final value in (data['totals'] as List? ?? const [])) lines.add(fit(value.toString()));
-          lines.add(rule);
-          for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) lines.add(fit(line)); }
-          if((data['tagline'] ?? '').toString().trim().isNotEmpty) lines.add(fit(data['tagline'].toString()));
-        } else {
-          lines.addAll((data['text'] ?? '').toString().split('\\n').map((line)=>fit(line)));
+        bytes.addAll(generator.text((data['business'] ?? "FNS TRADERS").toString(), styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2)));
+        bytes.addAll(generator.text((data['address'] ?? '').toString(), styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text((data['phone'] ?? '').toString(), styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.hr());
+        for (final value in (data['meta'] as List? ?? const [])) { final line=value.toString().trim(); if(line.isNotEmpty) bytes.addAll(generator.text(line, styles: const PosStyles(fontType: PosFontType.fontB))); }
+        bytes.addAll(generator.hr());
+        final rows = (data['rows'] as List? ?? const []);
+        for (var i=0;i<rows.length;i++) {
+          final row=(rows[i] as List).map((v)=>v.toString()).toList();
+          final qty=row.isNotEmpty?row[0]:'';
+          final name=(row.length>1?row[1]:'Item').replaceFirst(RegExp(r'^\\[\\d+\\]\\s*'),'');
+          final rate=row.length>2?row[2]:'';
+          final disc=row.length>3?row[3]:'';
+          final amount=row.length>4?row[4]:'';
+          bytes.addAll(generator.text('['+(i+1).toString().padLeft(2,'0')+'] '+name, styles: const PosStyles(bold:true)));
+          bytes.addAll(generator.row([
+            PosColumn(text:'Qty: '+qty,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:'Rate: '+rate,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:'Disc: '+disc,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
+          ]));
+          bytes.addAll(generator.text('Amount: '+amount,styles:const PosStyles(align:PosAlign.right,bold:true)));
+          bytes.addAll(generator.hr());
         }
-        final receipt=lines.where((line)=>line.isNotEmpty).join('\\n');
-        final ok=await PrintBluetoothThermal.writeString(printText: PrintTextSize(size:1,text:"$receipt\\n\\n\\n"));
-        await _sendToPage({'connected':ok,'message':ok?'Formatted receipt printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
+        for(final value in (data['totals'] as List? ?? const [])) bytes.addAll(generator.text(value.toString(),styles:const PosStyles(align:PosAlign.right,bold:true)));
+        bytes.addAll(generator.hr());
+        for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text(line,styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
+        if((data['tagline'] ?? '').toString().trim().isNotEmpty) bytes.addAll(generator.text(data['tagline'].toString(),styles:const PosStyles(align:PosAlign.center,bold:true)));
+        bytes.addAll(generator.feed(3));
+        final ok=await PrintBluetoothThermal.writeBytes(bytes);
+        await _sendToPage({'connected':ok,'message':ok?'Logo aur formatted invoice printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
       }
     } catch (e) { await _sendToPage({'connected': printerConnected, 'message': 'Printer error: $e'}); }
   }
