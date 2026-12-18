@@ -95,6 +95,10 @@ class _AdminScreenState extends State<AdminScreen> {
     });
   }
 
+  // Known Black Copper M80-LL paired device; Android shows it as "Bluetooth Printer".
+  static const String _thermalPrinterMac = '66:22:51:B6:2E:63';
+  static const String _thermalPrinterDisplayName = 'Bluetooth Printer';
+
   Future<void> connectThermalPrinter() async {
     if (printerConnecting) return;
     setState(() => printerConnecting = true);
@@ -113,63 +117,35 @@ class _AdminScreenState extends State<AdminScreen> {
         );
         return;
       }
-      final paired = await PrintBluetoothThermal.pairedBluetooths;
-      if (paired.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pehle Android Bluetooth Settings mein M80-LL pair karein.')),
-        );
-        return;
-      }
-      BluetoothInfo? selected;
-      if (selectedPrinterMac != null) {
-        for (final device in paired) {
-          if (device.macAdress == selectedPrinterMac) {
-            selected = device;
-            break;
-          }
-        }
-      }
-      selected ??= await showDialog<BluetoothInfo>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Thermal printer select karein'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
-              children: paired.map((device) => ListTile(
-                leading: const Icon(Icons.print),
-                title: Text(device.name),
-                subtitle: Text(device.macAdress),
-                onTap: () => Navigator.pop(dialogContext, device),
-              )).toList(),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          ],
-        ),
-      );
-      if (selected == null) return;
-      final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress);
+
+      // Connect directly to the already-paired printer MAC used by the working FNS app.
+      // This avoids relying on the inconsistent device-name returned by Android discovery.
+      final connected = await PrintBluetoothThermal.connect(
+        macPrinterAddress: _thermalPrinterMac,
+      ).timeout(const Duration(seconds: 20));
       if (!connected) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} se connection nahi hua.')),
+          const SnackBar(content: Text('Bluetooth Printer connect nahi hua. Android Bluetooth Settings mein printer paired check karein.')),
         );
         return;
       }
+
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('fns_pos_printer_mac', selected.macAdress);
-      await prefs.setString('fns_pos_printer_name', selected.name);
+      await prefs.setString('fns_pos_printer_mac', _thermalPrinterMac);
+      await prefs.setString('fns_pos_printer_name', _thermalPrinterDisplayName);
       if (mounted) {
         setState(() {
-          selectedPrinterMac = selected!.macAdress;
-          selectedPrinterName = selected!.name;
+          selectedPrinterMac = _thermalPrinterMac;
+          selectedPrinterName = _thermalPrinterDisplayName;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} connect ho gaya.')),
+          const SnackBar(content: Text('Bluetooth Printer connect ho gaya.')),
         );
       }
+    } on TimeoutException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bluetooth connection timeout. Printer ko mobile Bluetooth se paired rakhein aur dobara try karein.')),
+      );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Printer connection error: $e')),
@@ -1352,7 +1328,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 ),
               ]),
               const SizedBox(height: 6),
-              const Text('Black Copper M80-LL ko pehli dafa select karein. POS printer ka naam save karega; aglay bills seedha isi printer par print honge. A4 Wi-Fi printing alag se available rahegi.', style: TextStyle(color: Colors.black54)),
+              const Text('Bluetooth Printer (Black Copper M80-LL) saved device se direct connect hoga. Agle bills isi printer par print honge. A4 Wi-Fi printing alag se available rahegi.', style: TextStyle(color: Colors.black54)),
             ]),
           ),
         ),
