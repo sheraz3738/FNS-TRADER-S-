@@ -221,7 +221,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
       } else if (action == 'printReceipt') {
         printerBusy = true;
-        if (!await _ensurePrinterConnected()) { printerBusy = false; { await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
+        if (!await _ensurePrinterConnected()) { printerBusy = false; await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
         final profile = await CapabilityProfile.load();
         final generator = Generator(PaperSize.mm80, profile);
         final bytes = <int>[]..addAll(generator.reset());
