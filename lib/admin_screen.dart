@@ -427,7 +427,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = (item['price'] as num?)?.toInt() ?? 0;
         final amount = (item['amount'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        bytes.addAll(generator.text('[${(i + 1).toString().padLeft(2, '0')}] ${item['name']}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text(item['name'].toString(), styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
         bytes.addAll(generator.text('QTY $qty | RATE $rate', styles: const PosStyles(fontType: PosFontType.fontB)));
         bytes.addAll(generator.text('DISC $itemDiscount | AMOUNT $amount', styles: const PosStyles(fontType: PosFontType.fontB)));
       }
@@ -492,7 +492,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
           pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['S.No','Qty','Item Name','Rate','Discount','Amount'], data:[for(int i=0;i<items.length;i++) [ '[${(i+1).toString().padLeft(2,'0')}]','${items[i]['qty']}','${items[i]['name']}','Rs. ${items[i]['price']}','Rs. ${items[i]['itemDiscount']}','Rs. ${items[i]['amount']}']]),
+          pw.TableHelper.fromTextArray(headers:['Qty','Item Name','Rate','Discount','Amount'], data:[for(final item in items) ['${item['qty']}','${item['name']}','Rs. ${item['price']}','Rs. ${item['itemDiscount']}','Rs. ${item['amount']}']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
             pw.Text('Cash Received: Rs. 0'), pw.Text('Balance: Rs. $finalTotal'),
@@ -858,7 +858,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Address: ${customerData['address'] ?? ''}'),
           pw.SizedBox(height: 12),
           pw.TableHelper.fromTextArray(
-            headers: ['S.No', 'Product', 'Qty', 'Rate', 'Discount', 'Amount'],
+            headers: ['Product', 'Qty', 'Rate', 'Discount', 'Amount'],
             data: [
               for (int i = 0; i < items.length; i++)
                 () {
@@ -867,7 +867,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   final price = (m['price'] ?? m['rate'] ?? 0) as num;
                   final discount = (m['discountRate'] ?? m['itemDiscount'] ?? 0) as num;
                   final amount = (m['amount'] ?? (qty * (price - discount))) as num;
-                  return ['${i + 1}', '${m['name'] ?? 'Product'}', '${qty}', 'Rs. ${price}', 'Rs. ${discount}', 'Rs. ${amount}'];
+                  return ['${m['name'] ?? 'Product'}', '${qty}', 'Rs. ${price}', 'Rs. ${discount}', 'Rs. ${amount}'];
                 }(),
             ],
           ),
