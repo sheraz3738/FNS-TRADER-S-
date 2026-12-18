@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -30,19 +31,22 @@ class PosWebsiteScreen extends StatefulWidget {
   State<PosWebsiteScreen> createState() => _PosWebsiteScreenState();
 }
 
-class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
+class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBindingObserver {
   late final WebViewController controller;
   bool loading = true;
   bool printerConnected = false;
   String? savedPrinterMac;
   String? savedPrinterName;
   bool printerBusy = false;
+  Timer? _printerKeepAliveTimer;
+  bool _appInForeground = true;
   String? error;
   static const posUrl = "https://sheraz3738.github.io/FNS-TRADER-S-/pos/";
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF4F8F5))
@@ -63,6 +67,51 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
     await controller.runJavaScript('window.fnsPrinterResult && window.fnsPrinterResult($encoded);');
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appInForeground = state == AppLifecycleState.resumed;
+    if (_appInForeground) {
+      _restorePrinterConnection();
+    } else {
+      _printerKeepAliveTimer?.cancel();
+      _printerKeepAliveTimer = null;
+    }
+  }
+
+  void _startPrinterKeepAlive() {
+    _printerKeepAliveTimer?.cancel();
+    if (!_appInForeground || savedPrinterMac == null || savedPrinterMac!.isEmpty) return;
+    // Keep the SPP session alive while POS is open; reconnect if the printer drops.
+    _printerKeepAliveTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (!mounted || !_appInForeground || printerBusy || savedPrinterMac == null || savedPrinterMac!.isEmpty) return;
+      try {
+        final connected = await PrintBluetoothThermal.connectionStatus;
+        if (!connected && await PrintBluetoothThermal.bluetoothEnabled) {
+          final ok = await PrintBluetoothThermal.connect(macPrinterAddress: savedPrinterMac!).timeout(
+            const Duration(seconds: 20), onTimeout: () => false,
+          );
+          printerConnected = ok;
+          if (ok) {
+            await _sendToPage({'connected': true, 'message': 'Bluetooth printer automatically reconnect ho gaya.'});
+          } else {
+            await _sendToPage({'connected': false, 'message': 'Printer ka connection toot gaya; dobara connect karne ki koshish ho rahi hai.'});
+          }
+        } else {
+          printerConnected = connected;
+        }
+      } catch (_) {
+        printerConnected = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _printerKeepAliveTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   Future<void> _restorePrinterConnection() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -72,6 +121,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
       var connected = await PrintBluetoothThermal.connectionStatus;
       if (!connected) connected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
       printerConnected = connected;
+      if (connected) _startPrinterKeepAlive();
       if (mounted) await _sendToPage({'connected': connected, 'message': connected ? 'Saved printer dobara connect ho gaya.' : 'Saved printer reconnect nahi hua. Find Paired Printer se try karein.'});
     } catch (_) { printerConnected = false; }
   }
@@ -155,10 +205,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
           savedPrinterMac = data['mac'].toString(); savedPrinterName = (data['name'] ?? 'Bluetooth Printer').toString();
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('fns_pos_printer_mac', savedPrinterMac!); await prefs.setString('fns_pos_printer_name', savedPrinterName!);
+          _startPrinterKeepAlive();
         }
         printerBusy = false;
         await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Printer connect ho gaya aur save bhi ho gaya.' : 'Printer connect nahi hua. Printer ON aur paired hona chahiye.'});
       } else if (action == 'disconnect') {
+        _printerKeepAliveTimer?.cancel(); _printerKeepAliveTimer = null;
         await PrintBluetoothThermal.disconnect; printerConnected = false; savedPrinterMac = null; savedPrinterName = null;
         final prefs = await SharedPreferences.getInstance(); await prefs.remove('fns_pos_printer_mac'); await prefs.remove('fns_pos_printer_name');
         await _sendToPage({'connected': false, 'message': 'Printer disconnect ho gaya. Auto reconnect band kar diya gaya.'});
