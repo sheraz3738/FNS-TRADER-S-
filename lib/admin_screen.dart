@@ -235,6 +235,8 @@ class _AdminScreenState extends State<AdminScreen> {
     final netRate = TextEditingController(text: (data?['netRate'] ?? '').toString());
     final discountRate = TextEditingController(text: (data?['discountRate'] ?? 0).toString());
     final price = TextEditingController(text: (data?['retailPrice'] ?? data?['price'] ?? '').toString());
+    final tpPercent = TextEditingController(text: (data?['purchaseTpPercent'] ?? 15).toString());
+    final discountPercent = TextEditingController(text: (data?['purchaseDiscountPercent'] ?? 0).toString());
     final stock = TextEditingController(text: data?['stock']?.toString() ?? '0');
     String category = productCategories.contains(data?['category']) ? data!['category'].toString() : 'Other';
     String? imageUrl = data?['imageUrl']?.toString();
@@ -265,13 +267,23 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
         TextField(controller: netRate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Net customer rate (Rs.)')),
         TextField(controller: discountRate, keyboardType: const TextInputType.numberWithOptions(decimal: false), decoration: const InputDecoration(labelText: 'Customer discount per item (Rs.)')),
-        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail price (Rs.)')),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)')),
+        TextField(controller: tpPercent, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) => setD(() {})),
+        Builder(builder: (_) { final retail = double.tryParse(price.text) ?? 0; final tp = (double.tryParse(tpPercent.text) ?? 0).clamp(0,100); return Text('TP deduction: Rs. ${(retail*tp/100).toStringAsFixed(2)}'); }),
+        TextField(controller: discountPercent, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra Discount (%)'), onChanged: (_) => setD(() {})),
+        Builder(builder: (_) { final retail = double.tryParse(price.text) ?? 0; final tp = (double.tryParse(tpPercent.text) ?? 0).clamp(0,100); final disc = (double.tryParse(discountPercent.text) ?? 0).clamp(0,100); final tpAmount=retail*tp/100; final afterTp=retail-tpAmount; final discAmount=afterTp*disc/100; return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('After TP: Rs. ${afterTp.toStringAsFixed(2)}'),Text('Discount amount: Rs. ${discAmount.toStringAsFixed(2)}'),Text('Total discount: Rs. ${(tpAmount+discAmount).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.bold)),Text('Net Purchase Rate: Rs. ${(afterTp-discAmount).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.bold))]); }),
         TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock quantity')),
       ])),
       actions: [
         TextButton(onPressed: saving ? null : ()=>Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: saving ? null : () async {
           final p = double.tryParse(price.text.trim());
+          final tpPct = (double.tryParse(tpPercent.text.trim()) ?? 0).clamp(0,100).toDouble();
+          final discountPct = (double.tryParse(discountPercent.text.trim()) ?? 0).clamp(0,100).toDouble();
+          final tpAmount = (p ?? 0) * tpPct / 100;
+          final afterTp = (p ?? 0) - tpAmount;
+          final discountAmount = afterTp * discountPct / 100;
+          final purchaseRate = afterTp - discountAmount;
           final n = double.tryParse(netRate.text.trim().isEmpty ? '0' : netRate.text.trim());
           final s = int.tryParse(stock.text.trim());
           final d = int.tryParse(discountRate.text.trim()) ?? 0;
@@ -285,7 +297,7 @@ class _AdminScreenState extends State<AdminScreen> {
               await ref.putData(bytes!, SettableMetadata(contentType: 'image/jpeg'));
               imageUrl = await ref.getDownloadURL();
             }
-            final payload = {'name':name.text.trim(),'company':company.text.trim(),'packInfo':packInfo.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'stock':s,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
+            final payload = {'name':name.text.trim(),'company':company.text.trim(),'packInfo':packInfo.text.trim(),'category':category,'netRate':n,'discountRate':d,'retailPrice':p,'price':p,'purchaseRetailPrice':p,'purchaseTpPercent':tpPct,'purchaseTpAmount':tpAmount,'purchaseDiscountPercent':discountPct,'purchaseDiscountAmount':discountAmount,'purchaseRate':purchaseRate,'stock':s,'imageUrl':imageUrl ?? '', 'updatedAt':FieldValue.serverTimestamp()};
             if (id == null) { payload['createdAt'] = FieldValue.serverTimestamp(); await FirebaseFirestore.instance.collection('products').add(payload); }
             else { await FirebaseFirestore.instance.collection('products').doc(id).update(payload); }
             if (ctx.mounted) Navigator.pop(ctx);
@@ -714,7 +726,7 @@ class _AdminScreenState extends State<AdminScreen> {
                           errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
                       ),
                   title: Text((p['name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${p['category'] ?? 'Other Items'} | Net/customer: Rs. ${p['netRate'] ?? 0} | Retail: Rs. ${p['retailPrice'] ?? p['price'] ?? 0} | Stock: ${p['stock'] ?? 0}'),
+                  subtitle: Text('${p['category'] ?? 'Other Items'} | Retail: Rs. ${p['retailPrice'] ?? p['price'] ?? 0} | TP: ${p['purchaseTpPercent'] ?? 0}% (Rs. ${p['purchaseTpAmount'] ?? 0}) | Discount: ${p['purchaseDiscountPercent'] ?? 0}% (Rs. ${p['purchaseDiscountAmount'] ?? 0}) | Total discount: Rs. ${(((p['purchaseTpAmount'] ?? 0) as num).toDouble()+((p['purchaseDiscountAmount'] ?? 0) as num).toDouble()).toStringAsFixed(2)} | Net purchase: Rs. ${p['purchaseRate'] ?? 0} | Stock: ${p['stock'] ?? 0}'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: 'Add to bill',
