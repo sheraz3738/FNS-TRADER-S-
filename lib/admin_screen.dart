@@ -14,6 +14,7 @@ import 'package:pdf/pdf.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:image/image.dart' as img;
 import 'admin_limit_screen.dart';
 
@@ -104,39 +105,51 @@ class _AdminScreenState extends State<AdminScreen> {
     if (printerConnecting) return;
     setState(() => printerConnecting = true);
     try {
+      // Android 12+ par Nearby devices permissions ko pehle explicitly request karein.
+      final scanStatus = await Permission.bluetoothScan.request();
+      final connectStatus = await Permission.bluetoothConnect.request();
+      if (!scanStatus.isGranted || !connectStatus.isGranted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('FNS Admin ko Nearby devices permission Allow karein, phir dobara Connect dabayein.')),
+          );
+        }
+        return;
+      }
+
       final enabled = await PrintBluetoothThermal.bluetoothEnabled;
       if (!enabled) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Mobile Bluetooth on karein.')),
-        );
-        return;
-      }
-      final permissionGranted = await PrintBluetoothThermal.isPermissionBluetoothGranted;
-      if (!permissionGranted) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('FNS Admin ko Nearby devices/Bluetooth permission dein.')),
+          const SnackBar(content: Text('Mobile Bluetooth ON karein.')),
         );
         return;
       }
 
-      // Android paired-device list se asal MAC lein; hard-coded MAC par depend na karein.
-      final paired = await PrintBluetoothThermal.pairedBluetooths;
+      final paired = await PrintBluetoothThermal.pairedBluetooths
+          .timeout(const Duration(seconds: 10));
       if (paired.isEmpty) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein, phir dobara try karein.')),
+          const SnackBar(content: Text('Android Settings > Bluetooth mein Black Copper printer pair karein, phir dobara try karein.')),
         );
         return;
       }
+
       BluetoothInfo? selected;
-      for (final device in paired) {
-        if (device.name.trim().toLowerCase() == 'bluetooth printer') {
-          selected = device;
-          break;
+      // Pehle saved MAC, phir printer name, aur aakhir mein single paired device.
+      if (selectedPrinterMac != null) {
+        for (final device in paired) {
+          if (device.macAdress.toUpperCase() == selectedPrinterMac!.toUpperCase()) {
+            selected = device;
+            break;
+          }
         }
       }
-      if (selected == null && selectedPrinterMac != null) {
+      if (selected == null) {
         for (final device in paired) {
-          if (device.macAdress == selectedPrinterMac) {
+          final deviceName = device.name.trim().toLowerCase();
+          if (deviceName.contains('bluetooth printer') ||
+              deviceName.contains('black copper') ||
+              deviceName.contains('m80')) {
             selected = device;
             break;
           }
@@ -145,20 +158,24 @@ class _AdminScreenState extends State<AdminScreen> {
       if (selected == null && paired.length == 1) selected = paired.first;
       if (selected == null) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Paired devices mein Bluetooth Printer nahi mila. Available: ${paired.map((d) => d.name).join(', ')}')),
+          SnackBar(content: Text('Printer select nahi hua. Paired devices: ${paired.map((d) => '${d.name} (${d.macAdress})').join(', ')}')),
         );
         return;
       }
 
+      // Purana stuck Bluetooth session clear karke fresh SPP connection banayein.
+      try { await PrintBluetoothThermal.disconnect; } catch (_) {}
       final connected = await PrintBluetoothThermal.connect(
         macPrinterAddress: selected.macAdress,
-      ).timeout(const Duration(seconds: 20));
+      ).timeout(const Duration(seconds: 25), onTimeout: () => false);
+
       if (!connected) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} connect nahi hua. Printer ON aur paired rakhein.')),
+          SnackBar(content: Text('${selected!.name} connect nahi hua. Printer ON rakhein aur phone Bluetooth Settings mein paired status check karein.')),
         );
         return;
       }
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', selected.macAdress);
       await prefs.setString('fns_pos_printer_name', selected.name);
@@ -168,12 +185,12 @@ class _AdminScreenState extends State<AdminScreen> {
           selectedPrinterName = selected!.name;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${selected.name} connect ho gaya.')),
+          SnackBar(content: Text('${selected.name} successfully connect ho gaya.')),
         );
       }
     } on TimeoutException {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bluetooth connection timeout. Printer ko ON aur paired rakhein, phir dobara try karein.')),
+        const SnackBar(content: Text('Bluetooth response nahi de raha. Printer ko OFF/ON karke dobara connect karein.')),
       );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
