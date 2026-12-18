@@ -1142,7 +1142,7 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
             if (type == 'purchase' || type == 'expense')
               TextField(controller: partyCtrl, decoration: InputDecoration(labelText: type == 'purchase' ? 'Supplier name' : 'Expense type / details')),
-            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: type == 'purchase' ? 'Purchase Quantity (paid)' : 'Quantity')),
+            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: type == 'purchase' ? 'Purchase Quantity (paid)' : 'Quantity')),
             if (type == 'purchase') TextField(controller: bonusQtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bonus Quantity (free) — e.g. 10 + 2 mein 2')),
             if (type == 'purchase') ...[
               TextField(controller: retailCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)'), onChanged: (_) => setD(() {})),
