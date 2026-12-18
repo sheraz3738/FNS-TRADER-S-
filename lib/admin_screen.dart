@@ -1088,6 +1088,8 @@ class _AdminScreenState extends State<AdminScreen> {
     final rateCtrl = TextEditingController(text: '0');
     final retailCtrl = TextEditingController(text: '0');
     final tpPercentCtrl = TextEditingController(text: '15');
+    final netPurchaseRateCtrl = TextEditingController();
+    bool netRateMode = false;
     final discountPercentCtrl = TextEditingController(text: '0');
     final purchaseTaxPercentCtrl = TextEditingController(text: '0');
     final partyCtrl = TextEditingController();
@@ -1119,7 +1121,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         productName = (d.data()['name'] ?? 'Item').toString();
                         final currentRate = type == 'sale' ? (d.data()['netRate'] ?? d.data()['price']) : d.data()['purchaseRate'];
                         rateCtrl.text = (currentRate ?? 0).toString();
-                        if (type == 'purchase') retailCtrl.text = ((d.data()['price'] ?? 0) as num).toString();
+                        if (type == 'purchase') { retailCtrl.text = ((d.data()['price'] ?? 0) as num).toString(); netPurchaseRateCtrl.clear(); netRateMode = false; }
                       });
                     },
                   );
@@ -1129,8 +1131,9 @@ class _AdminScreenState extends State<AdminScreen> {
               TextField(controller: partyCtrl, decoration: InputDecoration(labelText: type == 'purchase' ? 'Supplier name' : 'Expense type / details')),
             if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
             if (type == 'purchase') ...[
-              TextField(controller: retailCtrl, readOnly: true, decoration: const InputDecoration(labelText: 'Retail Price (Rs.)')),
-              TextField(controller: tpPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) => setD(() {})),
+              TextField(controller: retailCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)'), onChanged: (_) => setD(() {})),
+              TextField(controller: tpPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) { netRateMode = false; netPurchaseRateCtrl.clear(); setD(() {}); }),
+              TextField(controller: netPurchaseRateCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Net Rate (Rs.) — enter to auto-calculate TP %'), onChanged: (v) { final retail = double.tryParse(retailCtrl.text) ?? 0; final disc = (double.tryParse(discountPercentCtrl.text) ?? 0).clamp(0,100); final target = double.tryParse(v); if (retail > 0 && target != null) { final beforeTp = retail * (1 - disc / 100); tpPercentCtrl.text = beforeTp > 0 ? (((beforeTp - target) / beforeTp) * 100).clamp(0,100).toStringAsFixed(2) : '0'; netRateMode = true; } setD(() {}); }),
               Builder(builder: (_) { final retail = double.tryParse(retailCtrl.text) ?? 0; final pct = (double.tryParse(tpPercentCtrl.text) ?? 0).clamp(0,100); return Text('TP deduction: Rs. ${(retail*pct/100).toStringAsFixed(2)}'); }),
               TextField(controller: discountPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra Discount (%)'), onChanged: (_) => setD(() {})),
               TextField(controller: purchaseTaxPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Advance Tax (%)'), onChanged: (_) => setD(() {})),
@@ -1152,7 +1155,10 @@ class _AdminScreenState extends State<AdminScreen> {
                 final discountAmount = afterTp * discountPct / 100;
                 final purchaseTaxPct = (double.tryParse(purchaseTaxPercentCtrl.text.trim()) ?? 0).clamp(0,100).toDouble();
                 final purchaseTaxAmount = (afterTp - discountAmount) * purchaseTaxPct / 100;
-                final rate = type == 'purchase' ? afterTp - discountAmount + purchaseTaxAmount : double.tryParse(rateCtrl.text.trim());
+                final enteredNetRate = double.tryParse(netPurchaseRateCtrl.text.trim());
+                final calculatedNetBeforeTax = type == 'purchase' && netRateMode && enteredNetRate != null ? enteredNetRate : afterTp - discountAmount;
+                final effectiveTpAmount = retailPrice - (calculatedNetBeforeTax / (1 - discountPct / 100 == 0 ? 1 : 1));
+                final rate = type == 'purchase' ? calculatedNetBeforeTax + purchaseTaxAmount : double.tryParse(rateCtrl.text.trim());
                 if (rate == null || rate < 0 || (type == 'purchase' && retailPrice <= 0) || (type != 'expense' && (productId == null || qty == null || qty <= 0)) || (type == 'expense' && partyCtrl.text.trim().isEmpty)) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Item, valid quantity/rate aur required details check karein.')));
                   return;
@@ -1176,7 +1182,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         update['purchaseRate'] = rate;
                         update['purchaseRetailPrice'] = retailPrice;
                         update['purchaseTpPercent'] = tpPct;
-                        update['purchaseTpAmount'] = tpAmount;
+                        update['purchaseTpAmount'] = retailPrice - calculatedNetBeforeTax - discountAmount;
                         update['purchaseDiscountPercent'] = discountPct;
                         update['purchaseDiscountAmount'] = discountAmount;
                         update['purchaseAdvanceTaxPercent'] = purchaseTaxPct;
@@ -1188,7 +1194,7 @@ class _AdminScreenState extends State<AdminScreen> {
                         'quantity':qty,'rate':rate,'amount':qty! * rate,
                         if (type == 'purchase') 'retailPrice':retailPrice,
                         if (type == 'purchase') 'tpPercent':tpPct,
-                        if (type == 'purchase') 'tpAmount':tpAmount,
+                        if (type == 'purchase') 'tpAmount':retailPrice - calculatedNetBeforeTax - discountAmount,
                         if (type == 'purchase') 'discountPercent':discountPct,
                         if (type == 'purchase') 'discountAmount':discountAmount,
                         if (type == 'purchase') 'advanceTaxPercent':purchaseTaxPct,
@@ -1213,7 +1219,7 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     );
-    itemCtrl.dispose(); qtyCtrl.dispose(); rateCtrl.dispose(); retailCtrl.dispose(); tpPercentCtrl.dispose(); discountPercentCtrl.dispose(); purchaseTaxPercentCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
+    itemCtrl.dispose(); qtyCtrl.dispose(); rateCtrl.dispose(); retailCtrl.dispose(); tpPercentCtrl.dispose(); netPurchaseRateCtrl.dispose(); discountPercentCtrl.dispose(); purchaseTaxPercentCtrl.dispose(); partyCtrl.dispose(); noteCtrl.dispose();
   }
 
   Widget inventoryTab() => ListView(
