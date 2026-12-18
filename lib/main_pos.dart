@@ -83,7 +83,16 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
  };
  const oldPrintBill=window.printBill;
  window.printBill=function(format){
-  if(format==='thermal'){const invoice=document.getElementById('invoiceContent');FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',text:invoice?invoice.innerText:''}));}
+  if(format==='thermal'){
+   const root=document.querySelector('#invoiceContent .receipt');
+   if(!root){FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',text:document.getElementById('invoiceContent')?.innerText||''}));return;}
+   const cells=(selector)=>Array.from(root.querySelectorAll(selector)).map(x=>(x.innerText||x.textContent||'').trim());
+   const meta=cells('.receipt-meta > div');
+   const rows=Array.from(root.querySelectorAll('.receipt-table tbody tr')).map(tr=>Array.from(tr.querySelectorAll('td')).map(td=>(td.innerText||td.textContent||'').trim()));
+   const totals=cells('.receipt-total > *');
+   const head=root.querySelector('.receipt-head');
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[1]?.innerText||'',phone:head?.children[2]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
+  }
   else if(oldPrintBill){oldPrintBill(format);}else{window.print();}
  };
 })();
@@ -122,11 +131,40 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
       } else if (action == 'printReceipt') {
         final connected = await PrintBluetoothThermal.connectionStatus;
         if (!connected) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
-        final raw = (data['text'] ?? '').toString();
-        final lines = raw.split('\n').map((s) => s.trimRight()).where((s) => s.isNotEmpty).toList();
-        final receipt = lines.map((line) => line.length > 42 ? line.substring(0, 42) : line).join('\n');
-        final ok = await PrintBluetoothThermal.writeString(printText: PrintTextSize(size: 1, text: "$receipt\n\n\n"));
-        await _sendToPage({'connected': ok, 'message': ok ? 'Receipt printer ko bhej di gayi.' : 'Receipt print nahi ho saki.'});
+        String fit(String value, [int width = 42]) {
+          final clean = value.replaceAll(RegExp(r'[\\r\\n\\t]+'), ' ').trim();
+          return clean.length > width ? clean.substring(0, width) : clean;
+        }
+        final lines = <String>[];
+        if (data['structured'] == true) {
+          const rule = '------------------------------------------';
+          lines.addAll([fit((data['business'] ?? "FNS TRADERS").toString()),fit((data['address'] ?? '').toString()),fit((data['phone'] ?? '').toString()),rule]);
+          for (final value in (data['meta'] as List? ?? const [])) { final line=fit(value.toString()); if(line.isNotEmpty) lines.add(line); }
+          lines.add(rule);
+          final rows = (data['rows'] as List? ?? const []);
+          for (var i=0;i<rows.length;i++) {
+            final row=(rows[i] as List).map((v)=>v.toString()).toList();
+            final qty=row.isNotEmpty?row[0]:'';
+            final name=row.length>1?row[1]:'Item';
+            final rate=row.length>2?row[2]:'';
+            final discount=row.length>3?row[3]:'';
+            final amount=row.length>4?row[4]:'';
+            lines.add('[${(i+1).toString().padLeft(2,'0')}] ${fit(name,36)}');
+            lines.add('  Qty: ${fit(qty,8)}  Rate: ${fit(rate,12)}');
+            lines.add('  Discount: ${fit(discount,12)}');
+            lines.add('  Amount: ${fit(amount,16)}');
+            lines.add(rule);
+          }
+          for(final value in (data['totals'] as List? ?? const [])) lines.add(fit(value.toString()));
+          lines.add(rule);
+          for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) lines.add(fit(line)); }
+          if((data['tagline'] ?? '').toString().trim().isNotEmpty) lines.add(fit(data['tagline'].toString()));
+        } else {
+          lines.addAll((data['text'] ?? '').toString().split('\\n').map((line)=>fit(line)));
+        }
+        final receipt=lines.where((line)=>line.isNotEmpty).join('\\n');
+        final ok=await PrintBluetoothThermal.writeString(printText: PrintTextSize(size:1,text:"$receipt\\n\\n\\n"));
+        await _sendToPage({'connected':ok,'message':ok?'Formatted receipt printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
       }
     } catch (e) { await _sendToPage({'connected': printerConnected, 'message': 'Printer error: $e'}); }
   }
