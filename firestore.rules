@@ -64,6 +64,11 @@ service cloud.firestore {
       allow read, write: if isFnsAdmin();
     }
 
+    match /pos_workspaces/{userId}/{collectionName}/{recordId} {
+      allow read, write: if isFnsAdmin() && request.auth.uid == userId
+        && collectionName in ['products', 'sales', 'purchases', 'expenses', 'settings'];
+    }
+
     // Deny everything not explicitly allowed above.
     match /{document=**} {
       allow read, write: if false;
