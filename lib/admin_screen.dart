@@ -1155,8 +1155,9 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
             if (type == 'purchase' || type == 'expense')
               TextField(controller: partyCtrl, decoration: InputDecoration(labelText: type == 'purchase' ? 'Supplier name' : 'Expense type / details')),
-            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: type == 'purchase' ? 'Purchase Quantity (paid)' : 'Quantity')),
-            if (type == 'purchase') TextField(controller: bonusQtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bonus Quantity (free) — e.g. 10 + 2 mein 2')),
+            if (type != 'expense') TextField(controller: qtyCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: type == 'purchase' ? 'Purchase Quantity (paid)' : 'Quantity', helperText: type == 'purchase' ? 'Example: 10 paid + 2 free' : null), onChanged: (_) => setD(() {})),
+            if (type == 'purchase') TextField(controller: bonusQtyCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Bonus Quantity (free) — e.g. 10 + 2 mein 2'), onChanged: (_) => setD(() {})),
+            if (type == 'purchase') Builder(builder: (_) { final paid = int.tryParse(qtyCtrl.text.trim()) ?? 0; final bonus = int.tryParse(bonusQtyCtrl.text.trim()) ?? 0; return Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Text('Stock mein add hoga: $paid + $bonus = ${paid + bonus} total quantity', style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.green)))); }),
             if (type == 'purchase') ...[
               TextField(controller: retailCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Retail Price (Rs.)'), onChanged: (_) => setD(() {})),
               TextField(controller: tpPercentCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'TP (%)'), onChanged: (_) { netRateMode = false; netPurchaseRateCtrl.clear(); setD(() {}); }),
