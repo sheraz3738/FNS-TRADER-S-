@@ -389,12 +389,17 @@ class _CartScreenState extends State<CartScreen> {
                             final product = snapshot.data?.data() ?? {};
                             final name = (product['name'] ?? 'Product').toString();
                             final rate = ((product['netRate'] ?? product['price']) as num?)?.toInt() ?? 0;
+                            final retail = ((product['retailPrice'] ?? product['purchaseRetailPrice'] ?? product['price']) as num?)?.toDouble() ?? 0;
+                            final tpPct = ((product['purchaseTpPercent'] ?? 0) as num).toDouble();
+                            final tpRs = ((product['purchaseTpAmount'] ?? (retail * tpPct / 100)) as num).toDouble();
+                            final extraPct = ((product['purchaseDiscountPercent'] ?? 0) as num).toDouble();
+                            final extraRs = ((product['purchaseDiscountAmount'] ?? 0) as num).toDouble();
                             final discount = ((product['discountRate'] ?? product['itemDiscount'] ?? 0) as num).toInt().clamp(0, rate);
                             final lineTotal = (rate - discount) * entry.value;
                             return Card(
                               child: ListTile(
                                 title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: Text('Rate: Rs. $rate  •  Discount: Rs. $discount\n${entry.value} × Rs. ${rate - discount} = Rs. $lineTotal'),
+                                subtitle: Text('Retail: Rs. ${retail.toStringAsFixed(2)}  •  TP: ${tpPct.toStringAsFixed(2)}% (Rs. ${tpRs.toStringAsFixed(2)})\nExtra Discount: ${extraPct.toStringAsFixed(2)}% (Rs. ${extraRs.toStringAsFixed(2)})\nRate: Rs. $rate  •  Discount: Rs. $discount\n${entry.value} × Rs. ${rate - discount} = Rs. $lineTotal'),
                                 isThreeLine: true,
                                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                                   IconButton(onPressed: () => setState(() { if (entry.value <= 1) { fnsCustomerCart.remove(entry.key); } else { fnsCustomerCart[entry.key] = entry.value - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
@@ -544,6 +549,11 @@ class _AiSearchScreenState extends State<AiSearchScreen> {
                       final data = doc.data();
                       final name = (data['name'] ?? 'Product').toString();
                       final price = ((data['netRate'] ?? data['price']) as num?)?.toInt() ?? 0;
+                      final retail = ((data['retailPrice'] ?? data['purchaseRetailPrice'] ?? data['price']) as num?)?.toDouble() ?? 0;
+                      final tpPct = ((data['purchaseTpPercent'] ?? 0) as num).toDouble();
+                      final tpRs = ((data['purchaseTpAmount'] ?? (retail * tpPct / 100)) as num).toDouble();
+                      final extraPct = ((data['purchaseDiscountPercent'] ?? 0) as num).toDouble();
+                      final extraRs = ((data['purchaseDiscountAmount'] ?? 0) as num).toDouble();
                       final imageUrl = (data['imageUrl'] ?? '').toString();
                       return Card(
                         child: ListTile(
@@ -555,7 +565,7 @@ class _AiSearchScreenState extends State<AiSearchScreen> {
                                   errorBuilder: (_, __, ___) => const Icon(Icons.medication, size: 42)),
                               ),
                           title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('Rs. $price'),
+                          subtitle: Text('Retail: Rs. ${retail.toStringAsFixed(2)}\\nTP: ${tpPct.toStringAsFixed(2)}% (Rs. ${tpRs.toStringAsFixed(2)})\\nExtra Discount: ${extraPct.toStringAsFixed(2)}% (Rs. ${extraRs.toStringAsFixed(2)})\\nPrice: Rs. $price'),
                           trailing: IconButton(
                             tooltip: 'Add to Cart',
                             icon: const Icon(Icons.add_shopping_cart, color: Colors.green),
