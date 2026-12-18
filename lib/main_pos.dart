@@ -197,13 +197,22 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
           final rate=row.length>2?row[2]:'';
           final disc=row.length>3?row[3]:'';
           final amount=row.length>4?row[4]:'';
-          bytes.addAll(generator.text(name, styles: const PosStyles(bold:true)));
+          // Match the on-screen/A4 invoice table on the 80mm thermal receipt.
           bytes.addAll(generator.row([
-            PosColumn(text:'Qty: '+qty,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
-            PosColumn(text:'Rate: '+rate,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
-            PosColumn(text:'Disc: '+disc,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:'Qty',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+            PosColumn(text:'Item Name',width:4,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+            PosColumn(text:'Rate',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+            PosColumn(text:'Disc.',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+            PosColumn(text:'Amount',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
           ]));
-          bytes.addAll(generator.text('Amount: '+amount,styles:const PosStyles(align:PosAlign.right,bold:true)));
+          bytes.addAll(generator.hr());
+          bytes.addAll(generator.row([
+            PosColumn(text:qty,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:name,width:4,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+            PosColumn(text:rate,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:disc,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
+            PosColumn(text:amount,width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
+          ]));
           bytes.addAll(generator.hr());
         }
         for(final value in (data['totals'] as List? ?? const [])) bytes.addAll(generator.text(value.toString(),styles:const PosStyles(align:PosAlign.right,bold:true)));
