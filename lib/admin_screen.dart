@@ -506,7 +506,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
-    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); return {'productId':e.key,'name':e.value['name'],'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':(rate-perItemDiscount)*qty}; }).toList();
+    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; final lineTax=taxableTotal>0 ? (lineAmount*advanceTaxAmount/taxableTotal).round() : 0; return {'productId':e.key,'name':e.value['name'],'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':lineTax}; }).toList();
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -530,14 +530,14 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Center(child: pw.Text(legalName)),
           pw.Text(businessAddress),
           pw.Text('Phone: $businessPhone'),
-          pw.Divider(), pw.Text('Invoice: $invNo'), pw.Text('Date: ${now.toString().substring(0,16)}'),
-          pw.Text('Customer: ${customer.text}'), pw.Text('Phone: ${phone.text}'), pw.Text('Address: ${address.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['S.No','Product','Qty','Rate','Discount','Total'], data:[for(int i=0;i<items.length;i++) [ '[${(i+1).toString().padLeft(2,'0')}]','[${items[i]['name']}]','[${items[i]['qty']}]','[Rs. ${items[i]['price']}]','[Rs. ${items[i]['itemDiscount']}]','[Rs. ${items[i]['amount']}]']]),
+          pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
+          pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
+          pw.TableHelper.fromTextArray(headers:['S.No','Qty','Item Name','Rate','Tax','Discount','Amount'], data:[for(int i=0;i<items.length;i++) [ '[${(i+1).toString().padLeft(2,'0')}]','${items[i]['qty']}','${items[i]['name']}','Rs. ${items[i]['price']}','Rs. ${items[i]['taxAmount']}','Rs. ${items[i]['itemDiscount']}','Rs. ${items[i]['amount']}']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('Subtotal: Rs. $subtotal'), pw.Text('Item discounts: Rs. $itemDiscountTotal'), pw.Text('Bill discount: Rs. ${int.tryParse(discount.text) ?? 0}'),
             pw.Text('Advance Tax (${advanceTaxRate.toStringAsFixed(2)}%): Rs. $advanceTaxAmount'),
             pw.Text('NET AMOUNT: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16,color:PdfColors.red)),
-          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Thank you for your business')),
+          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check goods & expiry date.')), pw.Center(child:pw.Text('No responsibility after delivery.')), pw.SizedBox(height:5), pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),
         ])));
       var printSucceeded = false;
       if (thermal) {
@@ -581,7 +581,8 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = (m['price'] ?? m['rate'] ?? 0) as num;
         final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
         final amount = (m['amount'] ?? qty * (rate - disc)) as num;
-        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt()};
+        final taxShare = (m['taxAmount'] ?? 0) as num;
+        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
       }).toList();
       final subtotalValue = (invoice['subtotal'] ?? 0) as num;
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
@@ -616,12 +617,12 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Center(child:pw.Text((settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString())),
           pw.Text((settings['address'] ?? '').toString()),
           pw.Text('Phone: ${settings['phone'] ?? '0334-3738405'}'),
-          pw.Divider(),pw.Text('Invoice: $invNo'),pw.Text('Date: ${date.toString().substring(0,16)}'),
-          pw.Text('Customer: ${invoice['customerName'] ?? ''}'),pw.Text('Phone: ${invoice['phone'] ?? ''}'),pw.Text('Address: ${invoice['address'] ?? ''}'),
+          pw.Divider(),pw.Text('Bill Number: $invNo'),pw.Text('Date: ${date.toString().substring(0,10)}'),pw.Text('Time: ${date.toString().substring(11,16)}'),
+          pw.Text('Customer Name: ${invoice['customerName'] ?? ''}'),pw.Text('Address: ${invoice['address'] ?? ''}'),pw.Text('Phone: ${invoice['phone'] ?? ''}'),
           pw.SizedBox(height:8),
           pw.TableHelper.fromTextArray(
-            headers:['S.No','Item','Qty','Rate','Discount','Total'],
-            data:[for(var i=0;i<items.length;i++) ['[${i+1}]',items[i]['name'].toString(),items[i]['qty'].toString(),'Rs. ${items[i]['price']}','[Rs. ${items[i]['itemDiscount']}]','Rs. ${items[i]['amount']}']],
+            headers:['S.No','Qty','Item Name','Rate','Tax','Discount','Amount'],
+            data:[for(var i=0;i<items.length;i++) ['[${i+1}]',items[i]['qty'].toString(),items[i]['name'].toString(),'Rs. ${items[i]['price']}','Rs. ${items[i]['taxAmount']}','Rs. ${items[i]['itemDiscount']}','Rs. ${items[i]['amount']}']],
             headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
@@ -629,6 +630,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('Advance Tax (${taxPercentValue.toStringAsFixed(2)}%): Rs. ${taxAmountValue.toInt()}'),
             pw.Text('NET AMOUNT: Rs. ${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14,color:PdfColors.red)),
           ])),
+          pw.SizedBox(height:15),pw.Center(child:pw.Text('Please check goods & expiry date.')),pw.Center(child:pw.Text('No responsibility after delivery.')),pw.SizedBox(height:5),pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),
         ])));
         await Printing.layoutPdf(onLayout:(_) async=>pdf.save());
       }
