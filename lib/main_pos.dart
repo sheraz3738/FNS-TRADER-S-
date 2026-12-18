@@ -197,7 +197,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
           final rate=row.length>2?row[2]:'';
           final disc=row.length>3?row[3]:'';
           final amount=row.length>4?row[4]:'';
-          bytes.addAll(generator.text('['+(i+1).toString().padLeft(2,'0')+'] '+name, styles: const PosStyles(bold:true)));
+          bytes.addAll(generator.text(name, styles: const PosStyles(bold:true)));
           bytes.addAll(generator.row([
             PosColumn(text:'Qty: '+qty,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
             PosColumn(text:'Rate: '+rate,width:4,styles:const PosStyles(fontType:PosFontType.fontB)),
