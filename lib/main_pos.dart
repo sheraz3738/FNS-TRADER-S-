@@ -145,7 +145,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> {
           for (var i=0;i<rows.length;i++) {
             final row=(rows[i] as List).map((v)=>v.toString()).toList();
             final qty=row.isNotEmpty?row[0]:'';
-            final name=row.length>1?row[1]:'Item';
+            final name=(row.length>1?row[1]:'Item').replaceFirst(RegExp(r'^\\[\\d+\\]\\s*'), '');
             final rate=row.length>2?row[2]:'';
             final discount=row.length>3?row[3]:'';
             final amount=row.length>4?row[4]:'';
