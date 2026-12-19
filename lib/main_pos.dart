@@ -128,8 +128,36 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
 
   Future<bool> _ensurePrinterConnected() async {
     var connected = await PrintBluetoothThermal.connectionStatus;
-    if (!connected && savedPrinterMac != null && savedPrinterMac!.isNotEmpty && await PrintBluetoothThermal.bluetoothEnabled) {
-      connected = await PrintBluetoothThermal.connect(macPrinterAddress: savedPrinterMac!).timeout(const Duration(seconds: 20), onTimeout: () => false);
+    if (connected) { printerConnected = true; return true; }
+    if (!await PrintBluetoothThermal.bluetoothEnabled) return false;
+    final scanPermission = await Permission.bluetoothScan.request();
+    final connectPermission = await Permission.bluetoothConnect.request();
+    if (!scanPermission.isGranted || !connectPermission.isGranted) return false;
+    String? mac = savedPrinterMac;
+    String? name = savedPrinterName;
+    if (mac == null || mac.isEmpty) {
+      final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(
+        const Duration(seconds: 12), onTimeout: () => <BluetoothInfo>[],
+      );
+      BluetoothInfo? selected;
+      for (final device in paired) {
+        if (device.name.trim().toLowerCase() == 'bluetooth printer') { selected = device; break; }
+      }
+      if (selected == null && paired.length == 1) selected = paired.first;
+      if (selected == null) return false;
+      mac = selected.macAdress;
+      name = selected.name;
+    }
+    connected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(
+      const Duration(seconds: 20), onTimeout: () => false,
+    );
+    if (connected) {
+      savedPrinterMac = mac;
+      savedPrinterName = name ?? 'Bluetooth Printer';
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('fns_pos_printer_mac', mac);
+      await prefs.setString('fns_pos_printer_name', savedPrinterName!);
+      _startPrinterKeepAlive();
     }
     printerConnected = connected;
     return connected;
@@ -227,17 +255,24 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final bytes = <int>[]..addAll(generator.reset());
         var logoPrinted = false;
         final logoUri = (data['logo'] ?? '').toString();
-        if (logoUri.startsWith('data:image/')) {
+        if (logoUri.isNotEmpty) {
           try {
-            final comma = logoUri.indexOf(',');
-            if (comma > 0) {
-              final raw = base64Decode(logoUri.substring(comma + 1));
-              final decoded = img.decodeImage(raw);
-              if (decoded != null) {
-                bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 320), align: PosAlign.center));
-                bytes.addAll(generator.feed(1));
-                logoPrinted = true;
-              }
+            Uint8List raw;
+            if (logoUri.startsWith('data:image/')) {
+              final comma = logoUri.indexOf(',');
+              if (comma < 0) throw const FormatException('Invalid logo data URI');
+              raw = base64Decode(logoUri.substring(comma + 1));
+            } else {
+              final logoUriResolved = logoUri.startsWith('http')
+                  ? Uri.parse(logoUri)
+                  : Uri.parse(posUrl).resolve(logoUri);
+              raw = (await NetworkAssetBundle(logoUriResolved).load('')).buffer.asUint8List();
+            }
+            final decoded = img.decodeImage(raw);
+            if (decoded != null) {
+              bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 320), align: PosAlign.center));
+              bytes.addAll(generator.feed(1));
+              logoPrinted = true;
             }
           } catch (_) {}
         }
