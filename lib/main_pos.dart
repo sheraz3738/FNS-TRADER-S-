@@ -301,9 +301,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         if (customer.isNotEmpty) bytes.addAll(generator.text('Customer: ' + customer));
         bytes.addAll(generator.hr());
         bytes.addAll(generator.row([
-          PosColumn(text: 'ITEM', width: 6, styles: const PosStyles(bold: true)),
-          PosColumn(text: 'QTY', width: 2, styles: const PosStyles(align: PosAlign.center, bold: true)),
+          PosColumn(text: 'ITEM', width: 5, styles: const PosStyles(bold: true)),
+          PosColumn(text: 'QTY', width: 1, styles: const PosStyles(align: PosAlign.center, bold: true)),
           PosColumn(text: 'RATE', width: 2, styles: const PosStyles(align: PosAlign.right, bold: true)),
+          PosColumn(text: 'DISC.', width: 2, styles: const PosStyles(align: PosAlign.right, bold: true)),
           PosColumn(text: 'TOTAL', width: 2, styles: const PosStyles(align: PosAlign.right, bold: true)),
         ]));
         bytes.addAll(generator.hr());
@@ -324,10 +325,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           totalDiscount += discount;
           grandTotal += amount;
           bytes.addAll(generator.row([
-            PosColumn(text: name, width: 6, styles: const PosStyles(fontType: PosFontType.fontB)),
-            PosColumn(text: qty == qty.roundToDouble() ? qty.toInt().toString() : qty.toString(), width: 2, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)),
-            PosColumn(text: 'Rs ' + rate.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
-            PosColumn(text: 'Rs ' + amount.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
+            PosColumn(text: name, width: 5, styles: const PosStyles(fontType: PosFontType.fontB)),
+            PosColumn(text: qty == qty.roundToDouble() ? qty.toInt().toString() : qty.toString(), width: 1, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)),
+            PosColumn(text: rate.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
+            PosColumn(text: discount.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
+            PosColumn(text: amount.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
           ]));
           bytes.addAll(generator.hr());
         }
