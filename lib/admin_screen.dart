@@ -420,19 +420,19 @@ class _AdminScreenState extends State<AdminScreen> {
       } catch (_) {
         bytes.addAll(generator.text(businessName, styles: const PosStyles(align: PosAlign.center, bold: true)));
       }
-      bytes.addAll(generator.text(legalName, styles: const PosStyles(align: PosAlign.center, bold: true)));
-      bytes.addAll(generator.text(businessAddress, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Phone: $businessPhone', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('($legalName)', styles: const PosStyles(align: PosAlign.center, bold: true)));
+      bytes.addAll(generator.text('($businessAddress)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('(Phone: $businessPhone)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Bill Number: $invoiceNo', styles: const PosStyles(bold: true)));
-      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
-      bytes.addAll(generator.text('Time: ${date.toString().substring(11, 16)}'));
+      bytes.addAll(generator.text('(Bill Number: $invoiceNo)', styles: const PosStyles(bold: true)));
+      bytes.addAll(generator.text('(Date: ${date.toString().substring(0, 10)})'));
+      bytes.addAll(generator.text('(Time: ${date.toString().substring(11, 16)})'));
       final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
       final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
       final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
-      bytes.addAll(generator.text('Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}', styles: const PosStyles(fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Address: ${printAddress.isEmpty ? '—' : printAddress}', styles: const PosStyles(fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Phone: $printPhone', styles: const PosStyles(fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('(Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer})', styles: const PosStyles(fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('(Address: ${printAddress.isEmpty ? '—' : printAddress})', styles: const PosStyles(fontType: PosFontType.fontB)));
+      bytes.addAll(generator.text('(Phone: $printPhone)', styles: const PosStyles(fontType: PosFontType.fontB)));
       bytes.addAll(generator.hr());
       bytes.addAll(generator.row([
         PosColumn(text: 'Qty', width: 1, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
@@ -456,9 +456,9 @@ class _AdminScreenState extends State<AdminScreen> {
         ]));
         bytes.addAll(generator.hr());
       }
-      bytes.addAll(generator.text('TOTAL: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true)));
-      bytes.addAll(generator.text('Cash Received: Rs. $paid', styles: const PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('Balance: Rs. ${total - paid}', styles: const PosStyles(align: PosAlign.right, bold: true)));
+      bytes.addAll(generator.text('(TOTAL: Rs. $total)', styles: const PosStyles(align: PosAlign.right, bold: true)));
+      bytes.addAll(generator.text('(Cash Received: Rs. $paid)', styles: const PosStyles(align: PosAlign.right)));
+      bytes.addAll(generator.text('(Balance: Rs. ${total - paid})', styles: const PosStyles(align: PosAlign.right, bold: true)));
       bytes.addAll(generator.feed(2));
       bytes.addAll(generator.text('Please check goods & expiry date.', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.text('No responsibility after delivery.', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
