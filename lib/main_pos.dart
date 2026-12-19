@@ -302,14 +302,17 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           String unbracket(String value) => value.trim().startsWith('(') && value.trim().endsWith(')')
               ? value.trim().substring(1, value.trim().length - 1)
               : value.trim();
-          final qty=unbracket(row.isNotEmpty?row[0]:'');
-          final name=unbracket((row.length>1?row[1]:'Item').replaceFirst(RegExp(r'^\\[\\d+\\]\\s*'),''));
-          final rate=unbracket(row.length>2?row[2]:'');
+          final serial=unbracket(row.isNotEmpty?row[0]:'');
+          final name=unbracket(row.length>1?row[1]:'Item');
+          final qty=unbracket(row.length>2?row[2]:'');
           final disc=unbracket(row.length>3?row[3]:'');
-          final amount=unbracket(row.length>4?row[4]:'');
-          bytes.addAll(generator.text('(Qty: $qty)  (Item: $name)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('(Rate: $rate)  (Discount: $disc)', styles: const PosStyles(fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('(Amount: $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+          final rate=unbracket(row.length>4?row[4]:'');
+          final after=unbracket(row.length>5?row[5]:'');
+          final amount=unbracket(row.length>6?row[6]:'');
+          bytes.addAll(generator.text('(S.No: $serial)  (Item: $name)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('(Qty: $qty)  (Discount: $disc)', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('(Rate: $rate)  (After Discount: $after)', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('(Item Total: $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
           bytes.addAll(generator.hr());
         }
         for(final value in (data['totals'] as List? ?? const [])) {
