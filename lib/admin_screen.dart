@@ -399,15 +399,25 @@ class _AdminScreenState extends State<AdminScreen> {
       final bytes = <int>[];
       bytes.addAll(generator.reset());
       try {
-        Uint8List logoBytes;
-        if (logoUrl.isNotEmpty) { logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0); } else { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); }
+        Uint8List logoBytes = Uint8List(0);
+        if (logoUrl.isNotEmpty) {
+          try {
+            logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0);
+          } catch (_) {
+            logoBytes = Uint8List(0);
+          }
+        }
+        if (logoBytes.isEmpty) {
+          try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+        }
         final decodedLogo = img.decodeImage(logoBytes);
         if (decodedLogo != null) {
           bytes.addAll(generator.imageRaster(img.copyResize(decodedLogo, width: 300), align: PosAlign.center));
           bytes.addAll(generator.feed(1));
+        } else {
+          bytes.addAll(generator.text(businessName, styles: const PosStyles(align: PosAlign.center, bold: true)));
         }
-      } catch (_) {}
-      if (logoUrl.isEmpty) {
+      } catch (_) {
         bytes.addAll(generator.text(businessName, styles: const PosStyles(align: PosAlign.center, bold: true)));
       }
       bytes.addAll(generator.text(legalName, styles: const PosStyles(align: PosAlign.center, bold: true)));
