@@ -442,14 +442,17 @@ class _AdminScreenState extends State<AdminScreen> {
         PosColumn(text: 'Amount', width: 3, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
       ]));
       bytes.addAll(generator.hr());
-      for (final item in items) {
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
         final qty = (item['qty'] as num?)?.toInt() ?? 0;
         final rate = (item['price'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        final amount = (item['amount'] as num?)?.toInt() ?? ((rate - itemDiscount) * qty);
-        bytes.addAll(generator.text('(Qty: $qty)  (Item: ${cleanFNSInvoiceItemName(item['name'])})', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('(Rate: Rs. $rate)  (Discount: Rs. $itemDiscount)', styles: const PosStyles(fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('(Amount: Rs. $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        final afterDiscount = rate - itemDiscount;
+        final amount = (item['amount'] as num?)?.toInt() ?? (afterDiscount * qty);
+        bytes.addAll(generator.text('(S.No: ${index + 1})  (Item: ${cleanFNSInvoiceItemName(item['name'])})', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('(Qty: $qty)  (Discount: Rs. $itemDiscount)', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('(Rate: Rs. $rate)  (After Discount: Rs. $afterDiscount)', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('(Item Total: Rs. $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
         bytes.addAll(generator.hr());
       }
       bytes.addAll(generator.text('(TOTAL: Rs. $total)', styles: const PosStyles(align: PosAlign.right, bold: true)));
@@ -525,7 +528,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
           pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['Qty','Item Name','Rate','Discount','Amount'], data:[for(final item in items) ['(${item['qty']})','(${cleanFNSInvoiceItemName(item['name'])})','(Rs. ${item['price']})','(Rs. ${item['itemDiscount']})','(Rs. ${item['amount']})']]),
+          pw.TableHelper.fromTextArray(headers:['S.No','Item Name','Qty','Discount','Rate','After Disc.','Amount'], data:[for(var i=0;i<items.length;i++) ['(${i+1})','(${cleanFNSInvoiceItemName(items[i]['name'])})','(${items[i]['qty']})','(Rs. ${items[i]['itemDiscount']})','(Rs. ${items[i]['price']})','(Rs. ${(items[i]['price'] as int)-(items[i]['itemDiscount'] as int)})','(Rs. ${items[i]['amount']})']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
             pw.Text('Cash Received: Rs. 0'), pw.Text('Balance: Rs. $finalTotal'),
@@ -620,8 +623,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Customer Name: ${invoice['customerName'] ?? ''}'),pw.Text('Address: ${invoice['address'] ?? ''}'),pw.Text('Phone: ${invoice['phone'] ?? ''}'),
           pw.SizedBox(height:8),
           pw.TableHelper.fromTextArray(
-            headers:['Qty','Item Name','Rate','Discount','Amount'],
-            data:[for(final item in items) ['(${item['qty']})','(${cleanFNSInvoiceItemName(item['name'])})','(Rs. ${item['price']})','(Rs. ${item['itemDiscount']})','(Rs. ${item['amount']})']],
+            headers:['S.No','Item Name','Qty','Discount','Rate','After Disc.','Amount'],
+            data:[for(var i=0;i<items.length;i++) ['(${i+1})','(${cleanFNSInvoiceItemName(items[i]['name'])})','(${items[i]['qty']})','(Rs. ${items[i]['itemDiscount']})','(Rs. ${items[i]['price']})','(Rs. ${(items[i]['price'] as int)-(items[i]['itemDiscount'] as int)})','(Rs. ${items[i]['amount']})']],
             headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
