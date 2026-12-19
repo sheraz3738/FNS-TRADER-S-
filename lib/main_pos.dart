@@ -299,75 +299,9 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final rows = (data['rows'] as List? ?? const []);
         for (var i=0;i<rows.length;i++) {
           final row=(rows[i] as List).map((v)=>v.toString()).toList();
-          String unbracket(String value) => value.trim().replaceFirst(RegExp(r'^\\((.*)\\)
-          bytes.addAll(generator.text('(Qty: $qty)  (Item: $name)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('(Rate: $rate)  (Discount: $disc)', styles: const PosStyles(fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('(Amount: $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-          bytes.addAll(generator.hr());
-        }
-        for(final value in (data['totals'] as List? ?? const [])) {
-          final line=value.toString().trim();
-          if(line.isNotEmpty) bytes.addAll(generator.text('($line)',styles:const PosStyles(align:PosAlign.right,bold:true)));
-        }
-        bytes.addAll(generator.hr());
-        for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text('($line)',styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
-        final tagline = (data['tagline'] ?? '').toString().trim();
-        if(tagline.isNotEmpty) bytes.addAll(generator.text('(' + tagline + ')',styles:const PosStyles(align:PosAlign.center,bold:true)));
-        bytes.addAll(generator.feed(3));
-        // Long receipts with raster logos can exceed small printer buffers.
-        var ok = true;
-        for (var offset = 0; offset < bytes.length; offset += 512) {
-          final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-          final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd));
-          if (!sent) { ok = false; break; }
-          await Future.delayed(const Duration(milliseconds: 35));
-        }
-        printerBusy = false;
-        await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Bill printer ko bhej diya gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
-      }
-    } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
-  }
-
-  Future<void> _confirmExit() async {
-    final shouldExit = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Exit FNS POS?'),
-        content: const Text('Kya aap application band karna chahte hain?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('No')),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Yes')),
-        ],
-      ),
-    );
-    if (shouldExit == true) {
-      await SystemNavigator.pop();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, result) { if (!didPop) _confirmExit(); },
-    child: Scaffold(body: SafeArea(child: Stack(children: [
-      WebViewWidget(controller: controller),
-      if (loading) const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(color: Color(0xFF087A4B))),
-      if (error != null) Center(child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.wifi_off, size: 46),
-          const SizedBox(height: 12),
-          const Text("POS website load nahi ho saki."),
-          const SizedBox(height: 8),
-          Text(error!, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: () { setState(() { loading = true; error = null; }); controller.loadRequest(Uri.parse(posUrl)); }, child: const Text("Dobara Koshish Karein")),
-        ]),
-      )),
-    ]))),
-  );
-}
-), r'$1');
+          String unbracket(String value) => value.trim().startsWith('(') && value.trim().endsWith(')')
+              ? value.trim().substring(1, value.trim().length - 1)
+              : value.trim();
           final qty=unbracket(row.isNotEmpty?row[0]:'');
           final name=unbracket((row.length>1?row[1]:'Item').replaceFirst(RegExp(r'^\\[\\d+\\]\\s*'),''));
           final rate=unbracket(row.length>2?row[2]:'');
