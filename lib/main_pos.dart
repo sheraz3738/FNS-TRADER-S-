@@ -302,9 +302,9 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final rate = clean(row.length > 4 ? row[4] : '0');
           final afterDiscount = clean(row.length > 5 ? row[5] : rate);
           final amount = clean(row.length > 6 ? row[6] : '0');
-          bytes.addAll(generator.text('($serial) $name', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('$serial $name', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
           bytes.addAll(generator.text('Qty: $qty     Rate: $rate', styles: const PosStyles(fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('Discount: ($discount)   After Disc.: $afterDiscount', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('Discount: $discount   After Disc.: $afterDiscount', styles: const PosStyles(fontType: PosFontType.fontB)));
           bytes.addAll(generator.text('Item Total: $amount', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
           bytes.addAll(generator.hr());
         }
