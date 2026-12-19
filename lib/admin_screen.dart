@@ -447,13 +447,9 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = (item['price'] as num?)?.toInt() ?? 0;
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
         final amount = (item['amount'] as num?)?.toInt() ?? ((rate - itemDiscount) * qty);
-        bytes.addAll(generator.row([
-          PosColumn(text: qty.toString(), width: 1, styles: const PosStyles(fontType: PosFontType.fontB)),
-          PosColumn(text: cleanFNSInvoiceItemName(item['name']), width: 4, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-          PosColumn(text: 'Rs. $rate', width: 2, styles: const PosStyles(fontType: PosFontType.fontB)),
-          PosColumn(text: 'Rs. $itemDiscount', width: 2, styles: const PosStyles(fontType: PosFontType.fontB)),
-          PosColumn(text: 'Rs. $amount', width: 3, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-        ]));
+        bytes.addAll(generator.text('(Qty: $qty)  (Item: ${cleanFNSInvoiceItemName(item['name'])})', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('(Rate: Rs. $rate)  (Discount: Rs. $itemDiscount)', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('(Amount: Rs. $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
         bytes.addAll(generator.hr());
       }
       bytes.addAll(generator.text('(TOTAL: Rs. $total)', styles: const PosStyles(align: PosAlign.right, bold: true)));
@@ -464,7 +460,13 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('No responsibility after delivery.', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.text('THANKS', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.feed(3));
-      final printed = await PrintBluetoothThermal.writeBytes(bytes);
+      var printed = true;
+      for (var offset = 0; offset < bytes.length; offset += 512) {
+        final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
+        final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd));
+        if (!sent) { printed = false; break; }
+        await Future.delayed(const Duration(milliseconds: 35));
+      }
       if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Printer connect hua, lekin print command confirm nahi hui.')),
       );
