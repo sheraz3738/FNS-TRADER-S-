@@ -302,3 +302,5 @@ jobs:
           overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+# Build trigger: POS settings and shared invoice print layout build request.
