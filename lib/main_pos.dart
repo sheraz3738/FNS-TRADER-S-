@@ -292,7 +292,116 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         if (shopPhone.isNotEmpty) bytes.addAll(generator.text('($shopPhone)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
         bytes.addAll(generator.hr());
         final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
-        String metaValue(String label) => meta.firstWhere((v) => v.toLowerCase().startsWith(label.toLowerCase()), orElse: () => '');
+        String metaValue(String label) => meta.map((v) => v.replaceAll(RegExp(r'^[()]|[()]
+        final bill = metaValue('Bill Number:').replaceFirst(RegExp(r'^Bill Number:\s*', caseSensitive: false), '');
+        final date = metaValue('Date:').replaceFirst(RegExp(r'^Date:\s*', caseSensitive: false), '');
+        final customer = metaValue('Customer Name:').replaceFirst(RegExp(r'^Customer Name:\s*', caseSensitive: false), '');
+        if (bill.isNotEmpty) bytes.addAll(generator.text('Bill: ' + bill, styles: const PosStyles(bold: true)));
+        if (date.isNotEmpty) bytes.addAll(generator.text('Date: ' + date));
+        if (customer.isNotEmpty) bytes.addAll(generator.text('Customer: ' + customer));
+        bytes.addAll(generator.hr());
+        bytes.addAll(generator.row([
+          PosColumn(text: 'ITEM', width: 6, styles: const PosStyles(bold: true)),
+          PosColumn(text: 'QTY', width: 2, styles: const PosStyles(align: PosAlign.center, bold: true)),
+          PosColumn(text: 'RATE', width: 2, styles: const PosStyles(align: PosAlign.right, bold: true)),
+          PosColumn(text: 'TOTAL', width: 2, styles: const PosStyles(align: PosAlign.right, bold: true)),
+        ]));
+        bytes.addAll(generator.hr());
+        final rows = (data['rows'] as List? ?? const []);
+        var subtotal = 0.0;
+        var totalDiscount = 0.0;
+        var grandTotal = 0.0;
+        for (final rawRow in rows) {
+          final row = (rawRow as List).map((v) => v.toString()).toList();
+          String clean(String value) => value.trim().startsWith('(') && value.trim().endsWith(')')
+              ? value.trim().substring(1, value.trim().length - 1) : value.trim();
+          final name = clean(row.length > 1 ? row[1] : 'Item');
+          final qty = double.tryParse(clean(row.length > 2 ? row[2] : '0').replaceAll(',', '')) ?? 0;
+          final discount = double.tryParse(clean(row.length > 3 ? row[3] : '0').replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0;
+          final rate = double.tryParse(clean(row.length > 4 ? row[4] : '0').replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0;
+          final amount = double.tryParse(clean(row.length > 6 ? row[6] : '0').replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? ((rate * qty) - discount);
+          subtotal += rate * qty;
+          totalDiscount += discount;
+          grandTotal += amount;
+          bytes.addAll(generator.row([
+            PosColumn(text: name, width: 6, styles: const PosStyles(fontType: PosFontType.fontB)),
+            PosColumn(text: qty == qty.roundToDouble() ? qty.toInt().toString() : qty.toString(), width: 2, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)),
+            PosColumn(text: 'Rs ' + rate.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
+            PosColumn(text: 'Rs ' + amount.toStringAsFixed(0), width: 2, styles: const PosStyles(align: PosAlign.right, fontType: PosFontType.fontB)),
+          ]));
+          bytes.addAll(generator.hr());
+        }
+        String rs(double value) => 'Rs ' + value.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
+        bytes.addAll(generator.row([
+          PosColumn(text: 'Subtotal', width: 6),
+          PosColumn(text: rs(subtotal), width: 6, styles: const PosStyles(align: PosAlign.right, bold: true)),
+        ]));
+        bytes.addAll(generator.row([
+          PosColumn(text: 'Discount', width: 6),
+          PosColumn(text: rs(totalDiscount), width: 6, styles: const PosStyles(align: PosAlign.right, bold: true)),
+        ]));
+        bytes.addAll(generator.hr());
+        bytes.addAll(generator.row([
+          PosColumn(text: 'TOTAL', width: 6, styles: const PosStyles(bold: true, height: PosTextSize.size2)),
+          PosColumn(text: rs(grandTotal), width: 6, styles: const PosStyles(align: PosAlign.right, bold: true, height: PosTextSize.size2)),
+        ]));
+        bytes.addAll(generator.feed(1));
+        bytes.addAll(generator.text('Thank you for shopping with us!', styles: const PosStyles(align: PosAlign.center, bold: true, fontType: PosFontType.fontB)));
+        bytes.addAll(generator.feed(3));
+        // Long receipts with raster logos can exceed small printer buffers.
+        var ok = true;
+        for (var offset = 0; offset < bytes.length; offset += 512) {
+          final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
+          final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd));
+          if (!sent) { ok = false; break; }
+          await Future.delayed(const Duration(milliseconds: 35));
+        }
+        printerBusy = false;
+        await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Bill printer ko bhej diya gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
+      }
+    } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
+  }
+
+  Future<void> _confirmExit() async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit FNS POS?'),
+        content: const Text('Kya aap application band karna chahte hain?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('No')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Yes')),
+        ],
+      ),
+    );
+    if (shouldExit == true) {
+      await SystemNavigator.pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) { if (!didPop) _confirmExit(); },
+    child: Scaffold(body: SafeArea(child: Stack(children: [
+      WebViewWidget(controller: controller),
+      if (loading) const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(color: Color(0xFF087A4B))),
+      if (error != null) Center(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.wifi_off, size: 46),
+          const SizedBox(height: 12),
+          const Text("POS website load nahi ho saki."),
+          const SizedBox(height: 8),
+          Text(error!, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () { setState(() { loading = true; error = null; }); controller.loadRequest(Uri.parse(posUrl)); }, child: const Text("Dobara Koshish Karein")),
+        ]),
+      )),
+    ]))),
+  );
+}
+), '').trim()).firstWhere((v) => v.toLowerCase().startsWith(label.toLowerCase()), orElse: () => '');
         final bill = metaValue('Bill Number:').replaceFirst(RegExp(r'^Bill Number:\s*', caseSensitive: false), '');
         final date = metaValue('Date:').replaceFirst(RegExp(r'^Date:\s*', caseSensitive: false), '');
         final customer = metaValue('Customer Name:').replaceFirst(RegExp(r'^Customer Name:\s*', caseSensitive: false), '');
