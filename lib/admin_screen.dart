@@ -420,7 +420,7 @@ class _AdminScreenState extends State<AdminScreen> {
       } catch (_) {
         bytes.addAll(generator.text(businessName, styles: const PosStyles(align: PosAlign.center, bold: true)));
       }
-      bytes.addAll(generator.text('($legalName)', styles: const PosStyles(align: PosAlign.center, bold: true)));
+      bytes.addAll(generator.text('($businessName)', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.text('($businessAddress)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.text('(Phone: $businessPhone)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.hr());
@@ -508,17 +508,24 @@ class _AdminScreenState extends State<AdminScreen> {
         'createdAt':FieldValue.serverTimestamp(),
       });
       Uint8List? logoBytes;
-      try { logoBytes = logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      try {
+           if (logoUrl.isNotEmpty) {
+             logoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024);
+           }
+         } catch (_) {}
+         if (logoBytes == null || logoBytes!.isEmpty) {
+           try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+         }
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: thermal ? const PdfPageFormat(80*PdfPageFormat.mm, 250*PdfPageFormat.mm, marginAll: 5) : PdfPageFormat.a4,
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 65, fit: pw.BoxFit.contain)) else pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold))),
-          pw.Center(child: pw.Text(legalName)),
+          pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Text(businessAddress),
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
           pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['Qty','Item Name','Rate','Discount','Amount'], data:[for(final item in items) ['${item['qty']}','${cleanFNSInvoiceItemName(item['name'])}','Rs. ${item['price']}','Rs. ${item['itemDiscount']}','Rs. ${item['amount']}']]),
+          pw.TableHelper.fromTextArray(headers:['Qty','Item Name','Rate','Discount','Amount'], data:[for(final item in items) ['(${item['qty']})','(${cleanFNSInvoiceItemName(item['name'])})','(Rs. ${item['price']})','(Rs. ${item['itemDiscount']})','(Rs. ${item['amount']})']]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
             pw.Text('Cash Received: Rs. 0'), pw.Text('Balance: Rs. $finalTotal'),
@@ -595,11 +602,18 @@ class _AdminScreenState extends State<AdminScreen> {
         );
       } else {
         Uint8List? logoBytes;
-        try { logoBytes=logoUrl.isNotEmpty ? await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024) : (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+        try {
+           if (logoUrl.isNotEmpty) {
+             logoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024);
+           }
+         } catch (_) {}
+         if (logoBytes == null || logoBytes!.isEmpty) {
+           try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+         }
         final pdf=pw.Document();
         pdf.addPage(pw.Page(pageFormat:PdfPageFormat.a4,build:(_)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
           if(logoBytes!=null) pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),height:65,fit:pw.BoxFit.contain)),
-          pw.Center(child:pw.Text((settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString())),
+          pw.Center(child:pw.Text((settings['businessName'] ?? 'FNS TRADERS').toString(),style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14))),
           pw.Text((settings['address'] ?? '').toString()),
           pw.Text('Phone: ${settings['phone'] ?? '0334-3738405'}'),
           pw.Divider(),pw.Text('Bill Number: $invNo'),pw.Text('Date: ${date.toString().substring(0,10)}'),pw.Text('Time: ${date.toString().substring(11,16)}'),
@@ -607,7 +621,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height:8),
           pw.TableHelper.fromTextArray(
             headers:['Qty','Item Name','Rate','Discount','Amount'],
-            data:[for(final item in items) [item['qty'].toString(),cleanFNSInvoiceItemName(item['name']),'Rs. ${item['price']}','Rs. ${item['itemDiscount']}','Rs. ${item['amount']}']],
+            data:[for(final item in items) ['(${item['qty']})','(${cleanFNSInvoiceItemName(item['name'])})','(Rs. ${item['price']})','(Rs. ${item['itemDiscount']})','(Rs. ${item['amount']})']],
             headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:8),cellStyle:const pw.TextStyle(fontSize:8)),
           pw.SizedBox(height:8),
           pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
@@ -872,7 +886,7 @@ class _AdminScreenState extends State<AdminScreen> {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 75, fit: pw.BoxFit.contain)) else pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold))),
-          pw.Center(child: pw.Text(legalName)),
+          pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Center(child: pw.Text(businessAddress)),
           pw.Center(child: pw.Text('Phone: $businessPhone')),
           pw.Divider(),
@@ -893,7 +907,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   final price = (m['price'] ?? m['rate'] ?? 0) as num;
                   final discount = (m['discountRate'] ?? m['itemDiscount'] ?? 0) as num;
                   final amount = (m['amount'] ?? (qty * (price - discount))) as num;
-                  return [cleanFNSInvoiceItemName(m['name'] ?? 'Product'), '${qty}', 'Rs. ${price}', 'Rs. ${discount}', 'Rs. ${amount}'];
+                  return ['(${cleanFNSInvoiceItemName(m['name'] ?? 'Product')})', '(${qty})', '(Rs. ${price})', '(Rs. ${discount})', '(Rs. ${amount})'];
                 }(),
             ],
           ),
