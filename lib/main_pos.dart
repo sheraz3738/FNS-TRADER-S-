@@ -225,6 +225,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final profile = await CapabilityProfile.load();
         final generator = Generator(PaperSize.mm80, profile);
         final bytes = <int>[]..addAll(generator.reset());
+        var logoPrinted = false;
         final logoUri = (data['logo'] ?? '').toString();
         if (logoUri.startsWith('data:image/')) {
           try {
@@ -232,15 +233,33 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             if (comma > 0) {
               final raw = base64Decode(logoUri.substring(comma + 1));
               final decoded = img.decodeImage(raw);
-              if (decoded != null) { bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 384), align: PosAlign.center)); bytes.addAll(generator.feed(1)); }
+              if (decoded != null) {
+                bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 320), align: PosAlign.center));
+                bytes.addAll(generator.feed(1));
+                logoPrinted = true;
+              }
+            }
+          } catch (_) {}
+        }
+        if (!logoPrinted) {
+          try {
+            final fallback = img.decodeImage((await rootBundle.load('fns_logo.webp')).buffer.asUint8List());
+            if (fallback != null) {
+              bytes.addAll(generator.imageRaster(img.copyResize(fallback, width: 320), align: PosAlign.center));
+              bytes.addAll(generator.feed(1));
             }
           } catch (_) {}
         }
         bytes.addAll(generator.text((data['business'] ?? "FNS TRADERS").toString(), styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2)));
-        bytes.addAll(generator.text((data['address'] ?? '').toString(), styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text((data['phone'] ?? '').toString(), styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+        final shopAddress = (data['address'] ?? '').toString().trim();
+        if (shopAddress.isNotEmpty) bytes.addAll(generator.text('($shopAddress)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
+        final shopPhone = (data['phone'] ?? '').toString().trim();
+        if (shopPhone.isNotEmpty) bytes.addAll(generator.text('($shopPhone)', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
         bytes.addAll(generator.hr());
-        for (final value in (data['meta'] as List? ?? const [])) { final line=value.toString().trim(); if(line.isNotEmpty) bytes.addAll(generator.text(line, styles: const PosStyles(fontType: PosFontType.fontB))); }
+        for (final value in (data['meta'] as List? ?? const [])) {
+          final line = value.toString().trim();
+          if (line.isNotEmpty) bytes.addAll(generator.text('($line)', styles: const PosStyles(fontType: PosFontType.fontB)));
+        }
         bytes.addAll(generator.hr());
         final rows = (data['rows'] as List? ?? const []);
         for (var i=0;i<rows.length;i++) {
@@ -250,32 +269,30 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final rate=row.length>2?row[2]:'';
           final disc=row.length>3?row[3]:'';
           final amount=row.length>4?row[4]:'';
-          // Match the on-screen/A4 invoice table on the 80mm thermal receipt.
-          bytes.addAll(generator.row([
-            PosColumn(text:'Qty',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-            PosColumn(text:'Item Name',width:4,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-            PosColumn(text:'Rate',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-            PosColumn(text:'Disc.',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-            PosColumn(text:'Amount',width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-          ]));
-          bytes.addAll(generator.hr());
-          bytes.addAll(generator.row([
-            PosColumn(text:qty,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
-            PosColumn(text:name,width:4,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-            PosColumn(text:rate,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
-            PosColumn(text:disc,width:2,styles:const PosStyles(fontType:PosFontType.fontB)),
-            PosColumn(text:amount,width:2,styles:const PosStyles(bold:true,fontType:PosFontType.fontB)),
-          ]));
+          bytes.addAll(generator.text('(Qty: $qty)  (Item: $name)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('(Rate: $rate)  (Discount: $disc)', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('(Amount: $amount)', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
           bytes.addAll(generator.hr());
         }
-        for(final value in (data['totals'] as List? ?? const [])) bytes.addAll(generator.text(value.toString(),styles:const PosStyles(align:PosAlign.right,bold:true)));
+        for(final value in (data['totals'] as List? ?? const [])) {
+          final line=value.toString().trim();
+          if(line.isNotEmpty) bytes.addAll(generator.text('($line)',styles:const PosStyles(align:PosAlign.right,bold:true)));
+        }
         bytes.addAll(generator.hr());
-        for(final line in (data['footer'] ?? '').toString().split('\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text(line,styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
-        if((data['tagline'] ?? '').toString().trim().isNotEmpty) bytes.addAll(generator.text(data['tagline'].toString(),styles:const PosStyles(align:PosAlign.center,bold:true)));
+        for(final line in (data['footer'] ?? '').toString().split('\\n')) { if(line.trim().isNotEmpty) bytes.addAll(generator.text('($line)',styles:const PosStyles(align:PosAlign.center,fontType:PosFontType.fontB))); }
+        final tagline = (data['tagline'] ?? '').toString().trim();
+        if(tagline.isNotEmpty) bytes.addAll(generator.text('(' + tagline + ')',styles:const PosStyles(align:PosAlign.center,bold:true)));
         bytes.addAll(generator.feed(3));
-        final ok=await PrintBluetoothThermal.writeBytes(bytes);
+        // Long receipts with raster logos can exceed small printer buffers.
+        var ok = true;
+        for (var offset = 0; offset < bytes.length; offset += 512) {
+          final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
+          final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd));
+          if (!sent) { ok = false; break; }
+          await Future.delayed(const Duration(milliseconds: 35));
+        }
         printerBusy = false;
-        await _sendToPage({'connected':ok,'busy':false,'message':ok?'Formatted invoice printer ko bhej di gayi.':'Receipt print nahi ho saki.'});
+        await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Bill printer ko bhej diya gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
       }
     } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
   }
