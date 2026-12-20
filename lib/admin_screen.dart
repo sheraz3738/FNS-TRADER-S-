@@ -437,11 +437,11 @@ class _AdminScreenState extends State<AdminScreen> {
         return '| ${clipped.padRight(boxWidth - 4)} |';
       }
       void box(List<String> lines) {
-        bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
         for (final line in lines) {
           bytes.addAll(generator.text(boxedLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
         }
-        bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
       }
       box([
         'Bill Number: $invoiceNo',
