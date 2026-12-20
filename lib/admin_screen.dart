@@ -469,7 +469,9 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('NET BALANCE: ${money(total - paid)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
           ])),
           pw.SizedBox(height: 8),
-          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+          pw.Center(child: pw.Text('Please check goods & expiry date. No responsibility after delivery. THANKS.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+          pw.SizedBox(height: 3),
+          pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 7, color: PdfColors.green))),
         ],
       ));
 
@@ -576,7 +578,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('TOTAL BALANCE: Rs. $finalTotal'),
             pw.Text('CASH RECEIVED: Rs. 0'),
             pw.Text('NET BALANCE: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
-          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check goods & expiry date.')), pw.Center(child:pw.Text('No responsibility after delivery.')), pw.SizedBox(height:5), pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),
+          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check goods & expiry date.')), pw.Center(child:pw.Text('No responsibility after delivery.')), pw.SizedBox(height:5), pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))), pw.SizedBox(height:3), pw.Center(child:pw.Text('WE BELIEVE IN TRUTH IN BUSINESS',style:pw.TextStyle(fontSize:8,color:PdfColors.green))),
         ])));
       var printSucceeded = false;
       if (thermal) {
@@ -675,7 +677,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('TOTAL: Rs. ${totalValue.toInt()}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:14)),
             pw.Text('Cash Received: Rs. ${(invoice['paid'] ?? 0)}'), pw.Text('Balance: Rs. ${totalValue.toInt() - ((invoice['paid'] ?? 0) as num).toInt()}'),
           ])),
-          pw.SizedBox(height:15),pw.Center(child:pw.Text('Please check goods & expiry date.')),pw.Center(child:pw.Text('No responsibility after delivery.')),pw.SizedBox(height:5),pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),
+          pw.SizedBox(height:15),pw.Center(child:pw.Text('Please check goods & expiry date.')),pw.Center(child:pw.Text('No responsibility after delivery.')),pw.SizedBox(height:5),pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),pw.SizedBox(height:3),pw.Center(child:pw.Text('WE BELIEVE IN TRUTH IN BUSINESS',style:pw.TextStyle(fontSize:8,color:PdfColors.green))),
         ])));
         await Printing.layoutPdf(onLayout:(_) async=>pdf.save());
       }
