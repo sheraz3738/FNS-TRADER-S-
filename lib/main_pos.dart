@@ -287,26 +287,47 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         if (phone.isNotEmpty) bytes.addAll(generator.text(phone, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
         bytes.addAll(generator.hr());
         final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
-        for (final line in meta) {
-          bytes.addAll(generator.text(line, styles: const PosStyles(fontType: PosFontType.fontB)));
+        const metaWidth = 46;
+        String metaLine(String value) {
+          final clipped = value.length > metaWidth - 4 ? value.substring(0, metaWidth - 4) : value;
+          return '| ' + clipped.padRight(metaWidth - 4) + ' |';
         }
-        bytes.addAll(generator.hr());
+        bytes.addAll(generator.text('+' + '-' * (metaWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        for (final line in meta) {
+          bytes.addAll(generator.text(metaLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
+        }
+        bytes.addAll(generator.text('+' + '-' * (metaWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
         final rows = (data['rows'] as List? ?? const []);
+        const boxWidth = 46;
+        String boxedLine(String value) {
+          final clean = value.replaceAll(RegExp(r'[\\r\\n]+'), ' ');
+          final clipped = clean.length > boxWidth - 4 ? clean.substring(0, boxWidth - 4) : clean;
+          return '| ${clipped.padRight(boxWidth - 4)} |';
+        }
+        void box(List<String> lines) {
+          bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+          for (final line in lines) {
+            bytes.addAll(generator.text(boxedLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
+          }
+          bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        }
         for (var i = 0; i < rows.length; i++) {
           final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
-          String clean(String value) => value.startsWith('(') && value.endsWith(')') ? value.substring(1, value.length - 1) : value;
-          final serial = clean(row.isNotEmpty ? row[0] : (i + 1).toString());
-          final name = clean(row.length > 1 ? row[1] : 'Item');
-          final qty = clean(row.length > 2 ? row[2] : '0');
-          final discount = clean(row.length > 3 ? row[3] : '0');
-          final rate = clean(row.length > 4 ? row[4] : '0');
-          final afterDiscount = clean(row.length > 5 ? row[5] : rate);
-          final amount = clean(row.length > 6 ? row[6] : '0');
-          bytes.addAll(generator.text('$serial $name', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('Qty: $qty     Rate: $rate', styles: const PosStyles(fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('Discount: $discount   After Disc.: $afterDiscount', styles: const PosStyles(fontType: PosFontType.fontB)));
-          bytes.addAll(generator.text('Item Total: $amount', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-          bytes.addAll(generator.hr());
+          final serial = row.isNotEmpty ? row[0] : (i + 1).toString();
+          final name = row.length > 1 ? row[1] : 'Item';
+          final qty = row.length > 2 ? row[2] : '0';
+          final discount = row.length > 3 ? row[3] : '0';
+          final rate = row.length > 4 ? row[4] : '0';
+          final afterDiscount = row.length > 5 ? row[5] : rate;
+          final amount = row.length > 6 ? row[6] : '0';
+          box([
+            'Item $serial: $name',
+            'Quantity: $qty',
+            'Rate: $rate',
+            'Discount: $discount',
+            'After Discount: $afterDiscount',
+            'Item Amount: $amount',
+          ]);
         }
         for (final value in (data['totals'] as List? ?? const [])) {
           final line = value.toString().trim();
