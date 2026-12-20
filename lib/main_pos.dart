@@ -292,11 +292,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final clipped = value.length > metaWidth - 4 ? value.substring(0, metaWidth - 4) : value;
           return '| ' + clipped.padRight(metaWidth - 4) + ' |';
         }
-        bytes.addAll(generator.text('+' + '-' * (metaWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('+' + List.filled(metaWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
         for (final line in meta) {
           bytes.addAll(generator.text(metaLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
         }
-        bytes.addAll(generator.text('+' + '-' * (metaWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        bytes.addAll(generator.text('+' + List.filled(metaWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
         final rows = (data['rows'] as List? ?? const []);
         const boxWidth = 46;
         String boxedLine(String value) {
@@ -305,11 +305,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           return '| ${clipped.padRight(boxWidth - 4)} |';
         }
         void box(List<String> lines) {
-          bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
           for (final line in lines) {
             bytes.addAll(generator.text(boxedLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
           }
-          bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+          bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
         }
         for (var i = 0; i < rows.length; i++) {
           final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
