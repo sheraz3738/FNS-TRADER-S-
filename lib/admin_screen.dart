@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle, SystemNavigator;
+import 'package:flutter/services.dart' show rootBundle, SystemNavigator, NetworkAssetBundle;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -402,7 +402,11 @@ class _AdminScreenState extends State<AdminScreen> {
         Uint8List logoBytes = Uint8List(0);
         if (logoUrl.isNotEmpty) {
           try {
-            logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0);
+            if (logoUrl.startsWith('http://') || logoUrl.startsWith('https://')) {
+              logoBytes = (await NetworkAssetBundle(Uri.parse(logoUrl)).load('')).buffer.asUint8List();
+            } else {
+              logoBytes = (await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024)) ?? Uint8List(0);
+            }
           } catch (_) {
             logoBytes = Uint8List(0);
           }
@@ -423,25 +427,30 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('$businessName', styles: const PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.text('$businessAddress', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
       bytes.addAll(generator.text('Phone: $businessPhone', styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Bill Number: $invoiceNo', styles: const PosStyles(bold: true)));
-      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
-      bytes.addAll(generator.text('Time: ${date.toString().substring(11, 16)}'));
       final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
       final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
       final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
-      bytes.addAll(generator.text('Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}', styles: const PosStyles(fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Address: ${printAddress.isEmpty ? '—' : printAddress}', styles: const PosStyles(fontType: PosFontType.fontB)));
-      bytes.addAll(generator.text('Phone: $printPhone', styles: const PosStyles(fontType: PosFontType.fontB)));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.row([
-        PosColumn(text: 'Qty', width: 1, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-        PosColumn(text: 'Item Name', width: 4, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-        PosColumn(text: 'Rate', width: 2, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-        PosColumn(text: 'Discount', width: 2, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-        PosColumn(text: 'Amount', width: 3, styles: const PosStyles(bold: true, fontType: PosFontType.fontB)),
-      ]));
-      bytes.addAll(generator.hr());
+      const boxWidth = 46;
+      String boxedLine(String value) {
+        final clean = value.replaceAll(RegExp(r'[\\r\\n]+'), ' ');
+        final clipped = clean.length > boxWidth - 4 ? clean.substring(0, boxWidth - 4) : clean;
+        return '| ${clipped.padRight(boxWidth - 4)} |';
+      }
+      void box(List<String> lines) {
+        bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+        for (final line in lines) {
+          bytes.addAll(generator.text(boxedLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
+        }
+        bytes.addAll(generator.text('+' + '-' * (boxWidth - 2) + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+      }
+      box([
+        'Bill Number: $invoiceNo',
+        'Date: ${date.toString().substring(0, 10)}',
+        'Time: ${date.toString().substring(11, 16)}',
+        'Customer: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}',
+        'Address: ${printAddress.isEmpty ? '—' : printAddress}',
+        'Phone: $printPhone',
+      ]);
       for (var index = 0; index < items.length; index++) {
         final item = items[index];
         final qty = (item['qty'] as num?)?.toInt() ?? 0;
@@ -449,11 +458,14 @@ class _AdminScreenState extends State<AdminScreen> {
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
         final afterDiscount = rate - itemDiscount;
         final amount = (item['amount'] as num?)?.toInt() ?? (afterDiscount * qty);
-        bytes.addAll(generator.text('S.No: ${index + 1}  Item: ${cleanFNSInvoiceItemName(item['name'])}', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('Qty: $qty  Discount: Rs. $itemDiscount', styles: const PosStyles(fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('Rate: Rs. $rate  After Discount: Rs. $afterDiscount', styles: const PosStyles(fontType: PosFontType.fontB)));
-        bytes.addAll(generator.text('Item Total: Rs. $amount', styles: const PosStyles(bold: true, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.hr());
+        box([
+          'Item ${index + 1}: ${cleanFNSInvoiceItemName(item['name'])}',
+          'Quantity: $qty',
+          'Rate: Rs. $rate',
+          'Discount: Rs. $itemDiscount',
+          'After Discount: Rs. $afterDiscount',
+          'Item Amount: Rs. $amount',
+        ]);
       }
       bytes.addAll(generator.text('TOTAL: Rs. $total', styles: const PosStyles(align: PosAlign.right, bold: true)));
       bytes.addAll(generator.text('Cash Received: Rs. $paid', styles: const PosStyles(align: PosAlign.right)));
