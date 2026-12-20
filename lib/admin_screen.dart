@@ -420,23 +420,24 @@ class _AdminScreenState extends State<AdminScreen> {
         final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
         final afterDiscount = rate - itemDiscount;
         final amount = (item['amount'] as num?)?.toInt() ?? (afterDiscount * qty);
+        final retail = (item['retailPrice'] as num?)?.toInt() ?? rate;
+        final tax = (item['taxAmount'] as num?)?.toInt() ?? (item['tax'] as num?)?.toInt() ?? 0;
+        final discountPercent = rate > 0 ? itemDiscount * 100 / rate : 0.0;
         receiptRows.add(pw.Container(
           width: double.infinity,
           margin: const pw.EdgeInsets.only(bottom: 5),
-          padding: const pw.EdgeInsets.all(5),
-          decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('${index + 1}. ${cleanFNSInvoiceItemName(item['name'])}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
-            pw.SizedBox(height: 2),
-            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-              pw.Text('Qty: $qty', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('Rate: ${money(rate)}', style: const pw.TextStyle(fontSize: 8)),
-            ]),
-            pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-              pw.Text('Discount: ${money(itemDiscount)}', style: const pw.TextStyle(fontSize: 8)),
-              pw.Text('After Disc.: ${money(afterDiscount)}', style: const pw.TextStyle(fontSize: 8)),
-            ]),
-            pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Amount: ${money(amount)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+          decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.8)),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+            pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9))),
+            pw.TableHelper.fromTextArray(
+              headers: ['QTY', 'RETAIL', 'RATE', 'TAX', 'DISC.%', 'AMOUNT'],
+              data: [[qty.toString(), money(retail), money(rate), money(tax), '${discountPercent.toStringAsFixed(1)}%', money(amount)]],
+              border: pw.TableBorder.all(width: 0.6),
+              headerStyle: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold),
+              cellStyle: const pw.TextStyle(fontSize: 6),
+              cellAlignment: pw.Alignment.center,
+              cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 4),
+            ),
           ]),
         ));
       }
@@ -543,7 +544,31 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
           pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
-          pw.TableHelper.fromTextArray(headers:['S.No','Item Name','Qty','Discount','Rate','After Disc.','Amount'], data:[for(var i=0;i<items.length;i++) ['(${i+1})','(${cleanFNSInvoiceItemName(items[i]['name'])})','(${items[i]['qty']})','(Rs. ${items[i]['itemDiscount']})','(Rs. ${items[i]['price']})','(Rs. ${(items[i]['price'] as int)-(items[i]['itemDiscount'] as int)})','(Rs. ${items[i]['amount']})']]),
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+            for (final item in items) pw.Container(
+              margin: const pw.EdgeInsets.only(bottom: 5),
+              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.8)),
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
+                pw.TableHelper.fromTextArray(
+                  headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
+                  data: [[
+                    '${item['qty']}',
+                    'Rs. ${item['retailPrice'] ?? item['price']}',
+                    'Rs. ${item['price']}',
+                    'Rs. ${item['taxAmount'] ?? item['tax'] ?? 0}',
+                    '${((item['price'] as num) > 0 ? ((item['itemDiscount'] as num) * 100 / (item['price'] as num)) : 0).toStringAsFixed(1)}%',
+                    'Rs. ${item['amount']}',
+                  ]],
+                  border: pw.TableBorder.all(width: 0.6),
+                  headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
+                  cellStyle: const pw.TextStyle(fontSize: 8),
+                  cellAlignment: pw.Alignment.center,
+                  cellPadding: const pw.EdgeInsets.all(3),
+                ),
+              ]),
+            ),
+          ]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
             pw.Text('Cash Received: Rs. 0'), pw.Text('Balance: Rs. $finalTotal'),
