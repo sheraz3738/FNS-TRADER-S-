@@ -461,12 +461,12 @@ class _AdminScreenState extends State<AdminScreen> {
           ...receiptRows,
           pw.Divider(thickness: 1),
           pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Text('Subtotal: ${money(billSubtotal)}', style: const pw.TextStyle(fontSize: 8)),
-            pw.Text('Item Discount: ${money(itemDiscounts)}', style: const pw.TextStyle(fontSize: 8)),
-            if (billDiscount > 0) pw.Text('Bill Discount: ${money(billDiscount)}', style: const pw.TextStyle(fontSize: 8)),
-            pw.Text('GRAND TOTAL: ${money(total)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
-            pw.Text('Cash Received: ${money(paid)}', style: const pw.TextStyle(fontSize: 8)),
-            pw.Text('Balance: ${money(total - paid)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+            pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('TOTAL: ${money(billSubtotal)}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('OLD BALANCE: ${money(0)}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('TOTAL BALANCE: ${money(total)}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('CASH RECEIVED: ${money(paid)}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('NET BALANCE: ${money(total - paid)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
           ])),
           pw.SizedBox(height: 8),
           pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
@@ -570,8 +570,12 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ]),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
-            pw.Text('TOTAL: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:16)),
-            pw.Text('Cash Received: Rs. 0'), pw.Text('Balance: Rs. $finalTotal'),
+            pw.Text('# OF ITEMS: ${items.length}'),
+            pw.Text('TOTAL: Rs. $finalTotal'),
+            pw.Text('OLD BALANCE: Rs. 0'),
+            pw.Text('TOTAL BALANCE: Rs. $finalTotal'),
+            pw.Text('CASH RECEIVED: Rs. 0'),
+            pw.Text('NET BALANCE: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
           ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check goods & expiry date.')), pw.Center(child:pw.Text('No responsibility after delivery.')), pw.SizedBox(height:5), pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))),
         ])));
       var printSucceeded = false;
