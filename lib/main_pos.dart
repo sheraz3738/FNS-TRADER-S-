@@ -7,6 +7,9 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:image/image.dart' as img;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -249,108 +252,111 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
       } else if (action == 'printReceipt') {
         printerBusy = true;
-        if (!await _ensurePrinterConnected()) { printerBusy = false; await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'}); return; }
-        final profile = await CapabilityProfile.load();
-        final generator = Generator(PaperSize.mm80, profile);
-        final bytes = <int>[]..addAll(generator.reset());
-        var logoPrinted = false;
-        final logoUri = (data['logo'] ?? '').toString();
-        if (logoUri.isNotEmpty) {
-          try {
-            Uint8List raw;
-            if (logoUri.startsWith('data:image/')) {
-              final comma = logoUri.indexOf(',');
-              if (comma < 0) throw const FormatException('Invalid logo data URI');
-              raw = base64Decode(logoUri.substring(comma + 1));
-            } else {
-              final resolved = logoUri.startsWith('http') ? Uri.parse(logoUri) : Uri.parse(posUrl).resolve(logoUri);
-              raw = (await NetworkAssetBundle(resolved).load('')).buffer.asUint8List();
-            }
-            final decoded = img.decodeImage(raw);
-            if (decoded != null) {
-              bytes.addAll(generator.imageRaster(img.copyResize(decoded, width: 320), align: PosAlign.center));
-              bytes.addAll(generator.feed(1));
-              logoPrinted = true;
-            }
-          } catch (_) {}
-        }
-        if (!logoPrinted) {
-          try {
-            final fallback = img.decodeImage((await rootBundle.load('fns_logo.webp')).buffer.asUint8List());
-            if (fallback != null) bytes.addAll(generator.imageRaster(img.copyResize(fallback, width: 320), align: PosAlign.center));
-          } catch (_) {}
-        }
-        bytes.addAll(generator.text((data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString(), styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2)));
-        final address = (data['address'] ?? '').toString().trim();
-        if (address.isNotEmpty) bytes.addAll(generator.text(address, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-        final phone = (data['phone'] ?? '').toString().trim();
-        if (phone.isNotEmpty) bytes.addAll(generator.text(phone, styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.hr());
-        final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
-        const metaWidth = 46;
-        String metaLine(String value) {
-          final clipped = value.length > metaWidth - 4 ? value.substring(0, metaWidth - 4) : value;
-          return '| ' + clipped.padRight(metaWidth - 4) + ' |';
-        }
-        bytes.addAll(generator.text('+' + List.filled(metaWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
-        for (final line in meta) {
-          bytes.addAll(generator.text(metaLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
-        }
-        bytes.addAll(generator.text('+' + List.filled(metaWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
-        final rows = (data['rows'] as List? ?? const []);
-        const boxWidth = 46;
-        String boxedLine(String value) {
-          final clean = value.replaceAll(RegExp(r'[\\r\\n]+'), ' ');
-          final clipped = clean.length > boxWidth - 4 ? clean.substring(0, boxWidth - 4) : clean;
-          return '| ${clipped.padRight(boxWidth - 4)} |';
-        }
-        void box(List<String> lines) {
-          bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
-          for (final line in lines) {
-            bytes.addAll(generator.text(boxedLine(line), styles: const PosStyles(fontType: PosFontType.fontB)));
+        try {
+          if (!await _ensurePrinterConnected()) {
+            await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
+            return;
           }
-          bytes.addAll(generator.text('+' + List.filled(boxWidth - 2, '-').join() + '+', styles: const PosStyles(fontType: PosFontType.fontB)));
+          Uint8List logoBytes = Uint8List(0);
+          final logoUri = (data['logo'] ?? '').toString();
+          if (logoUri.isNotEmpty) {
+            try {
+              if (logoUri.startsWith('data:image/')) {
+                final comma = logoUri.indexOf(',');
+                if (comma < 0) throw const FormatException('Invalid logo data URI');
+                logoBytes = base64Decode(logoUri.substring(comma + 1));
+              } else {
+                final resolved = logoUri.startsWith('http') ? Uri.parse(logoUri) : Uri.parse(posUrl).resolve(logoUri);
+                logoBytes = (await NetworkAssetBundle(resolved).load('')).buffer.asUint8List();
+              }
+            } catch (_) {}
+          }
+          if (logoBytes.isEmpty) {
+            try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+          }
+          final pdf = pw.Document();
+          final business = (data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
+          final address = (data['address'] ?? '').toString();
+          final phone = (data['phone'] ?? '').toString();
+          final tagline = (data['tagline'] ?? '').toString();
+          final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
+          final rows = (data['rows'] as List? ?? const []);
+          final totals = (data['totals'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
+          final footer = (data['footer'] ?? '').toString().split('\n').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+          final receiptRows = <pw.Widget>[];
+          for (var i = 0; i < rows.length; i++) {
+            final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
+            final serial = row.isNotEmpty ? row[0] : (i + 1).toString();
+            final name = row.length > 1 ? row[1] : 'Item';
+            final qty = row.length > 2 ? row[2] : '0';
+            final discount = row.length > 3 ? row[3] : '0';
+            final rate = row.length > 4 ? row[4] : '0';
+            final afterDiscount = row.length > 5 ? row[5] : rate;
+            final amount = row.length > 6 ? row[6] : '0';
+            receiptRows.add(pw.Container(
+              width: double.infinity,
+              margin: const pw.EdgeInsets.only(bottom: 5),
+              padding: const pw.EdgeInsets.all(5),
+              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text('$serial. $name', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+                pw.SizedBox(height: 2),
+                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                  pw.Text('Qty: $qty', style: const pw.TextStyle(fontSize: 8)),
+                  pw.Text('Rate: $rate', style: const pw.TextStyle(fontSize: 8)),
+                ]),
+                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+                  pw.Text('Discount: $discount', style: const pw.TextStyle(fontSize: 8)),
+                  pw.Text('After Disc.: $afterDiscount', style: const pw.TextStyle(fontSize: 8)),
+                ]),
+                pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Amount: $amount', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+              ]),
+            ));
+          }
+          pdf.addPage(pw.MultiPage(
+            pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, 250 * PdfPageFormat.mm, marginAll: 7),
+            margin: const pw.EdgeInsets.all(7),
+            build: (_) => [
+              if (logoBytes.isNotEmpty) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 48, fit: pw.BoxFit.contain)),
+              pw.Center(child: pw.Text(business, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11))),
+              if (address.isNotEmpty) pw.Center(child: pw.Text(address, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+              if (phone.isNotEmpty) pw.Center(child: pw.Text(phone, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+              if (tagline.isNotEmpty) pw.Center(child: pw.Text(tagline, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
+              pw.Divider(thickness: 1),
+              pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(5), decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)), child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 8)),
+              ])),
+              pw.SizedBox(height: 5),
+              ...receiptRows,
+              pw.Divider(thickness: 1),
+              pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+                for (final line in totals) pw.Text(line, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+              ])),
+              pw.SizedBox(height: 8),
+              pw.Center(child: pw.Text(footer.join('\n'), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+              if (tagline.isNotEmpty) pw.SizedBox(height: 3),
+              pw.Center(child: pw.Text('Thank you for shopping with us!', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8))),
+            ],
+          ));
+          final profile = await CapabilityProfile.load();
+          final generator = Generator(PaperSize.mm80, profile);
+          var ok = true;
+          await for (final page in Printing.raster(await pdf.save(), dpi: 203)) {
+            final rasterImage = page.asImage();
+            final resized = img.copyResize(rasterImage, width: 576);
+            final pageBytes = <int>[]..addAll(generator.imageRaster(resized, align: PosAlign.center))..addAll(generator.feed(2));
+            for (var offset = 0; offset < pageBytes.length; offset += 512) {
+              final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
+              final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
+              if (!sent) { ok = false; break; }
+              await Future.delayed(const Duration(milliseconds: 35));
+            }
+            if (!ok) break;
+          }
+          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'A4-style bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
+        } finally {
+          printerBusy = false;
         }
-        for (var i = 0; i < rows.length; i++) {
-          final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
-          final serial = row.isNotEmpty ? row[0] : (i + 1).toString();
-          final name = row.length > 1 ? row[1] : 'Item';
-          final qty = row.length > 2 ? row[2] : '0';
-          final discount = row.length > 3 ? row[3] : '0';
-          final rate = row.length > 4 ? row[4] : '0';
-          final afterDiscount = row.length > 5 ? row[5] : rate;
-          final amount = row.length > 6 ? row[6] : '0';
-          box([
-            'Item $serial: $name',
-            'Quantity: $qty',
-            'Rate: $rate',
-            'Discount: $discount',
-            'After Discount: $afterDiscount',
-            'Item Amount: $amount',
-          ]);
-        }
-        for (final value in (data['totals'] as List? ?? const [])) {
-          final line = value.toString().trim();
-          if (line.isNotEmpty) bytes.addAll(generator.text(line, styles: const PosStyles(align: PosAlign.right, bold: true)));
-        }
-        bytes.addAll(generator.hr());
-        final footer = (data['footer'] ?? '').toString();
-        for (final line in footer.split('\n')) {
-          if (line.trim().isNotEmpty) bytes.addAll(generator.text(line.trim(), styles: const PosStyles(align: PosAlign.center, fontType: PosFontType.fontB)));
-        }
-        final tagline = (data['tagline'] ?? '').toString().trim();
-        if (tagline.isNotEmpty) bytes.addAll(generator.text(tagline, styles: const PosStyles(align: PosAlign.center, bold: true)));
-        bytes.addAll(generator.text('Thank you for shopping with us!', styles: const PosStyles(align: PosAlign.center, bold: true, fontType: PosFontType.fontB)));
-        bytes.addAll(generator.feed(3));
-        var ok = true;
-        for (var offset = 0; offset < bytes.length; offset += 512) {
-          final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-          final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd));
-          if (!sent) { ok = false; break; }
-          await Future.delayed(const Duration(milliseconds: 35));
-        }
-        printerBusy = false;
-        await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Bill printer ko bhej diya gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
       }
     } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
   }
