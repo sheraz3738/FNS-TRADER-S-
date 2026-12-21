@@ -197,7 +197,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    if(!root){FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',text:document.getElementById('invoiceContent')?.innerText||''}));return;}
    const cells=(selector)=>Array.from(root.querySelectorAll(selector)).map(x=>(x.innerText||x.textContent||'').trim());
    const meta=cells('.receipt-meta > div');
-   const rows=Array.from(root.querySelectorAll('.receipt-table tbody tr')).map(tr=>Array.from(tr.querySelectorAll('td')).map(td=>(td.innerText||td.textContent||'').trim()));
+   const rows=Array.from(root.querySelectorAll('.receipt-item')).map(table=>{
+    const trs=Array.from(table.querySelectorAll('tbody tr'));
+    const name=(trs[0]?.innerText||'Item').trim();
+    const values=Array.from(trs[2]?.querySelectorAll('td')||[]).map(td=>(td.innerText||td.textContent||'').trim());
+    return [name,...values];
+   });
    const totals=cells('.receipt-total > *');
    const head=root.querySelector('.receipt-head');
    const logo=head?.querySelector('img')?.src||'';
@@ -286,30 +291,28 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final receiptRows = <pw.Widget>[];
           for (var i = 0; i < rows.length; i++) {
             final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
-            final serial = row.isNotEmpty ? row[0] : (i + 1).toString();
-            final name = row.length > 1 ? row[1] : 'Item';
-            final qty = row.length > 2 ? row[2] : '0';
-            final discount = row.length > 3 ? row[3] : '0';
-            final rate = row.length > 4 ? row[4] : '0';
-            final afterDiscount = row.length > 5 ? row[5] : rate;
+            final name = row.isNotEmpty ? row[0] : 'Item';
+            final qty = row.length > 1 ? row[1] : '0';
+            final retail = row.length > 2 ? row[2] : '0';
+            final rate = row.length > 3 ? row[3] : '0';
+            final tax = row.length > 4 ? row[4] : '0';
+            final discount = row.length > 5 ? row[5] : '0%';
             final amount = row.length > 6 ? row[6] : '0';
             receiptRows.add(pw.Container(
               width: double.infinity,
               margin: const pw.EdgeInsets.only(bottom: 5),
-              padding: const pw.EdgeInsets.all(5),
-              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                pw.Text('$serial. $name', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
-                pw.SizedBox(height: 2),
-                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-                  pw.Text('Qty: $qty', style: const pw.TextStyle(fontSize: 8)),
-                  pw.Text('Rate: $rate', style: const pw.TextStyle(fontSize: 8)),
-                ]),
-                pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-                  pw.Text('Discount: $discount', style: const pw.TextStyle(fontSize: 8)),
-                  pw.Text('After Disc.: $afterDiscount', style: const pw.TextStyle(fontSize: 8)),
-                ]),
-                pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Amount: $amount', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.8)),
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9))),
+                pw.TableHelper.fromTextArray(
+                  headers: ['QTY', 'RETAIL', 'RATE', 'TAX', 'DISC.%', 'AMOUNT'],
+                  data: [[qty, retail, rate, tax, discount, amount]],
+                  border: pw.TableBorder.all(width: 0.7),
+                  headerStyle: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold),
+                  cellStyle: const pw.TextStyle(fontSize: 6),
+                  cellAlignment: pw.Alignment.center,
+                  cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 4),
+                ),
               ]),
             ));
           }
