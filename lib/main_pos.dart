@@ -251,10 +251,22 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final prefs = await SharedPreferences.getInstance(); await prefs.remove('fns_pos_printer_mac'); await prefs.remove('fns_pos_printer_name');
         await _sendToPage({'connected': false, 'message': 'Printer disconnect ho gaya. Auto reconnect band kar diya gaya.'});
       } else if (action == 'test') {
-        final connected = await _ensurePrinterConnected();
-        if (!connected) { await _sendToPage({'connected': false, 'message': 'Printer connected nahi hai. Dobara connect karein.'}); return; }
-        final ok = await PrintBluetoothThermal.writeString(printText: PrintTextSize(size: 2, text: "FNS TRADER'S\nPOS PRINTER TEST\n80mm Thermal Printer\n\n\n"));
-        await _sendToPage({'connected': ok, 'message': ok ? 'Test receipt bhej di gayi hai.' : 'Test print nahi ho saka.'});
+        try { await PrintBluetoothThermal.disconnect; } catch (_) {}
+        final mac = savedPrinterMac;
+        if (mac == null || mac.isEmpty) { await _sendToPage({'connected': false, 'message': 'Saved printer address nahi mila. Find Paired Printer se dobara connect karein.'}); return; }
+        final reconnected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
+        if (!reconnected) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer ka Bluetooth session dobara connect nahi hua. Printer ko OFF/ON karke reconnect karein.'}); return; }
+        printerConnected = true;
+        await Future.delayed(const Duration(milliseconds: 500));
+        final testBytes = <int>[0x1B, 0x40, 0x1B, 0x61, 0x01, ...'FNS TRADERS\n'.codeUnits, ...'POS PRINTER TEST\n'.codeUnits, ...'Black Copper M80-LL\n'.codeUnits, 0x1B, 0x61, 0x00, ...'Bluetooth data OK\n\n\n'.codeUnits];
+        var ok = true;
+        for (var offset = 0; offset < testBytes.length; offset += 64) {
+          final end = (offset + 64 < testBytes.length) ? offset + 64 : testBytes.length;
+          final sent = await PrintBluetoothThermal.writeBytes(testBytes.sublist(offset, end)).timeout(const Duration(seconds: 10), onTimeout: () => false);
+          if (!sent) { ok = false; break; }
+          await Future.delayed(const Duration(milliseconds: 80));
+        }
+        await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'printReceipt') {
         printerBusy = true;
         try {
