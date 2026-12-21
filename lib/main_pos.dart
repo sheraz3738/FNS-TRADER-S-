@@ -347,7 +347,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await for (final page in Printing.raster(await pdf.save(), dpi: 203)) {
             final rasterImage = page.asImage();
             final resized = img.copyResize(rasterImage, width: 576);
-            final pageBytes = <int>[]..addAll(generator.imageRaster(resized, align: PosAlign.center))..addAll(generator.feed(2));
+            final pageBytes = <int>[]..addAll(generator.image(resized, align: PosAlign.center))..addAll(generator.feed(2));
             for (var offset = 0; offset < pageBytes.length; offset += 512) {
               final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
               final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
