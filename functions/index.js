@@ -2,6 +2,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {setGlobalOptions} = require("firebase-functions/v2");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {getAuth} = require("firebase-admin/auth");
 
 initializeApp();
 setGlobalOptions({region: "asia-south1", maxInstances: 5});
@@ -30,10 +31,12 @@ exports.provisionErpBusiness = onCall(async (request) => {
   const businessType = requiredText(request.data && request.data.businessType, "Business type", 60);
   const branchName = requiredText(request.data && request.data.branchName, "Initial branch name", 80);
   const city = requiredText(request.data && request.data.city, "City", 60);
+  const ownerUid = request.data && request.data.ownerUid ? requiredText(request.data.ownerUid, "Owner UID", 128) : uid;
+  try { await getAuth().getUser(ownerUid); } catch (_) { throw new HttpsError("not-found", "The selected owner account was not found in Firebase Authentication."); }
 
   const businessRef = db.collection("businesses").doc();
   const branchRef = businessRef.collection("branches").doc();
-  const memberRef = businessRef.collection("members").doc(uid);
+  const memberRef = businessRef.collection("members").doc(ownerUid);
   const now = FieldValue.serverTimestamp();
 
   await db.runTransaction(async (tx) => {
@@ -56,7 +59,7 @@ exports.provisionErpBusiness = onCall(async (request) => {
     });
   });
 
-  return {businessId: businessRef.id, branchId: branchRef.id};
+  return {businessId: businessRef.id, branchId: branchRef.id, ownerUid};
 });
 
 exports.provisionErpMember = onCall(async (request) => {
