@@ -1,0 +1,103 @@
+const {onCall, HttpsError} = require("firebase-functions/v2/https");
+const {setGlobalOptions} = require("firebase-functions/v2");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+
+initializeApp();
+setGlobalOptions({region: "asia-south1", maxInstances: 5});
+
+const db = getFirestore();
+const PLATFORM_ADMIN_EMAIL = "customer_3343738405@fns.com";
+
+function requirePlatformAdmin(request) {
+  const user = request.auth;
+  if (!user || !user.token || String(user.token.email || "").toLowerCase() !== PLATFORM_ADMIN_EMAIL || user.token.email_verified !== true) {
+    throw new HttpsError("permission-denied", "Only the verified FNS platform administrator can provision ERP access.");
+  }
+  return user.uid;
+}
+
+function requiredText(value, field, max = 80) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
+    throw new HttpsError("invalid-argument", field + " is required and must be " + max + " characters or fewer.");
+  }
+  return value.trim();
+}
+
+exports.provisionErpBusiness = onCall(async (request) => {
+  const uid = requirePlatformAdmin(request);
+  const name = requiredText(request.data && request.data.name, "Business name", 80);
+  const businessType = requiredText(request.data && request.data.businessType, "Business type", 60);
+  const branchName = requiredText(request.data && request.data.branchName, "Initial branch name", 80);
+  const city = requiredText(request.data && request.data.city, "City", 60);
+
+  const businessRef = db.collection("businesses").doc();
+  const branchRef = businessRef.collection("branches").doc();
+  const memberRef = businessRef.collection("members").doc(uid);
+  const now = FieldValue.serverTimestamp();
+
+  await db.runTransaction(async (tx) => {
+    tx.create(businessRef, {
+      name, businessType, status: "active",
+      createdAt: now, createdBy: uid
+    });
+    tx.create(branchRef, {
+      name: branchName, city, status: "active",
+      createdAt: now, createdBy: uid
+    });
+    tx.create(memberRef, {
+      uid, role: "owner", branchIds: [branchRef.id],
+      permissions: {}, status: "active",
+      createdAt: now, createdBy: uid
+    });
+    tx.create(businessRef.collection("auditLogs").doc(), {
+      action: "business.provisioned", actorUid: uid,
+      branchId: branchRef.id, createdAt: now
+    });
+  });
+
+  return {businessId: businessRef.id, branchId: branchRef.id};
+});
+
+exports.provisionErpMember = onCall(async (request) => {
+  const actorUid = requirePlatformAdmin(request);
+  const businessId = requiredText(request.data && request.data.businessId, "Business ID", 128);
+  const memberUid = requiredText(request.data && request.data.uid, "User UID", 128);
+  const role = requiredText(request.data && request.data.role, "Role", 20);
+  const branchIds = request.data && request.data.branchIds;
+
+  if (memberUid === actorUid) {
+    throw new HttpsError("invalid-argument", "The platform administrator already has platform access.");
+  }
+  if (!["admin", "manager", "staff"].includes(role)) {
+    throw new HttpsError("invalid-argument", "Role must be admin, manager or staff. Owner access is provisioned separately.");
+  }
+  if (!Array.isArray(branchIds) || branchIds.length > 100 || branchIds.some(x => typeof x !== "string" || !x.trim()) || new Set(branchIds).size !== branchIds.length) {
+    throw new HttpsError("invalid-argument", "branchIds must be a unique array of valid branch IDs.");
+  }
+
+  const businessRef = db.collection("businesses").doc(businessId);
+  const memberRef = businessRef.collection("members").doc(memberUid);
+  await db.runTransaction(async (tx) => {
+    const businessSnap = await tx.get(businessRef);
+    if (!businessSnap.exists) throw new HttpsError("not-found", "Business not found.");
+    const existing = await tx.get(memberRef);
+    if (existing.exists) throw new HttpsError("already-exists", "This user is already a member of the business.");
+    const branchRefs = branchIds.map(id => businessRef.collection("branches").doc(id));
+    const branchSnaps = await Promise.all(branchRefs.map(ref => tx.get(ref)));
+    if (branchSnaps.some(snap => !snap.exists)) {
+      throw new HttpsError("invalid-argument", "One or more branch IDs do not belong to this business.");
+    }
+    const now = FieldValue.serverTimestamp();
+    tx.create(memberRef, {
+      uid: memberUid, role, branchIds, permissions: {},
+      status: "active", createdAt: now, createdBy: actorUid
+    });
+    tx.create(businessRef.collection("auditLogs").doc(), {
+      action: "member.provisioned", actorUid, memberUid, role,
+      branchIds, createdAt: now
+    });
+  });
+
+  return {businessId, uid: memberUid, role, branchIds};
+});
