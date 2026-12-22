@@ -49,7 +49,7 @@ exports.provisionErpBusiness = onCall(async (request) => {
       createdAt: now, createdBy: uid
     });
     tx.create(memberRef, {
-      uid, role: "owner", branchIds: [branchRef.id],
+      uid: ownerUid, role: "owner", branchIds: [branchRef.id],
       permissions: {}, status: "active",
       createdAt: now, createdBy: uid
     });
