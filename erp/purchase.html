@@ -31,7 +31,7 @@ $('save').onclick=()=>{
  const stock=inventory(),missing=items.filter(i=>!stock.some(p=>p.id===i.productId));
  if(missing.length){alert('Inventory product missing hai: '+missing.map(x=>x.name).join(', '));return}
  const t=totals(),purchase={id:'PUR-'+Date.now(),supplier:$('supplier').value.trim(),invoice:$('invoice').value.trim(),date:$('date').value,items:items.map(i=>({...i})),total:t,savedAt:new Date().toISOString()};
- const updated=stock.map(p=>{const bought=items.filter(i=>i.productId===p.id).reduce((n,i)=>n+i.qty+i.bonusQty,0);return bought?{...p,qty:Number(p.qty||0)+bought}:p});
+ const updated=stock.map(p=>{const boughtItems=items.filter(i=>i.productId===p.id);if(!boughtItems.length)return p;const boughtQty=boughtItems.reduce((n,i)=>n+i.qty+i.bonusQty,0),boughtCost=boughtItems.reduce((n,i)=>n+calc(i).net,0),old=p.costing||{},valuedQty=Number(old.valuedQty||0)+boughtQty,inventoryValue=Number(old.inventoryValue||0)+boughtCost;return {...p,qty:Number(p.qty||0)+boughtQty,costing:{method:'weighted-average',valuedQty,inventoryValue,averageCost:valuedQty?inventoryValue/valuedQty:0,updatedAt:new Date().toISOString()}}});
  const history=read(PUR),oldInventory=localStorage.getItem(INV),oldHistory=localStorage.getItem(PUR);history.push(purchase);
  try{localStorage.setItem(PUR,JSON.stringify(history));localStorage.setItem(INV,JSON.stringify(updated));}
  catch(err){try{if(oldHistory===null)localStorage.removeItem(PUR);else localStorage.setItem(PUR,oldHistory);if(oldInventory===null)localStorage.removeItem(INV);else localStorage.setItem(INV,oldInventory)}catch(rollbackError){}alert('Browser storage mein save nahi ho saka. Storage space/settings check karein.');return}
