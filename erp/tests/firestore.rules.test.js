@@ -6,7 +6,7 @@ const {
   assertSucceeds,
   assertFails,
 } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = require('firebase/firestore');
 
 const projectId = 'demo-fns-erp';
 let testEnv;
@@ -109,6 +109,30 @@ test('client cannot create, alter or delete audit logs', async () => {
   const db = testEnv.authenticatedContext('owner-1').firestore();
   await assertFails(setDoc(doc(db, 'businesses/biz-a/auditLogs/forged'), {
     action: 'fake', actorUid: 'owner-1',
+  }));
+});
+
+
+test('only owner/admin can create a strictly validated branch', async () => {
+  const ownerDb = testEnv.authenticatedContext('owner-1').firestore();
+  await assertSucceeds(setDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-3'), {
+    name: 'New Branch', city: 'Karachi', status: 'active',
+    createdAt: serverTimestamp(), createdBy: 'owner-1',
+  }));
+
+  await assertFails(setDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-forged'), {
+    name: 'Forged Branch', city: 'Karachi', status: 'active',
+    createdAt: serverTimestamp(), createdBy: 'someone-else',
+  }));
+  await assertFails(setDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-extra'), {
+    name: 'Extra Field', city: 'Karachi', status: 'active',
+    createdAt: serverTimestamp(), createdBy: 'owner-1', ownerUid: 'attacker',
+  }));
+
+  const managerDb = testEnv.authenticatedContext('manager-1').firestore();
+  await assertFails(setDoc(doc(managerDb, 'businesses/biz-a/branches/branch-manager'), {
+    name: 'Manager Branch', city: 'Karachi', status: 'active',
+    createdAt: serverTimestamp(), createdBy: 'manager-1',
   }));
 });
 
