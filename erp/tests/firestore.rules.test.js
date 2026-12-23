@@ -21,6 +21,10 @@ async function seed() {
     const db = context.firestore();
     await setDoc(doc(db, 'businesses/biz-a'), { name: 'FNS Test', status: 'active' });
     await setDoc(doc(db, 'businesses/biz-b'), { name: 'Other Test', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-c'), { name: 'Inactive Test', status: 'inactive' });
+    await setDoc(doc(db, 'businesses/biz-c/members/owner-c'), {
+      uid: 'owner-c', role: 'owner', branchIds: [], status: 'active',
+    });
     await setDoc(doc(db, 'businesses/biz-a/branches/branch-1'), { name: 'Main', status: 'active' });
     await setDoc(doc(db, 'businesses/biz-a/branches/branch-2'), { name: 'Other', status: 'active' });
     await setDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1'), {
@@ -73,6 +77,22 @@ test('authenticated non-members and inactive members cannot read tenant data', a
   const inactiveDb = testEnv.authenticatedContext('inactive-1').firestore();
   await assertFails(getDoc(doc(inactiveDb, 'businesses/biz-a')));
   await assertFails(getDoc(doc(inactiveDb, 'businesses/biz-a/branches/branch-1')));
+});
+
+test('inactive business blocks even an otherwise active owner', async () => {
+  const db = testEnv.authenticatedContext('owner-c').firestore();
+  await assertFails(getDoc(doc(db, 'businesses/biz-c')));
+  await assertFails(getDoc(doc(db, 'businesses/biz-c/members/owner-c')));
+});
+
+test('deactivated branch is no longer readable by assigned manager', async () => {
+  const ownerDb = testEnv.authenticatedContext('owner-1').firestore();
+  await assertSucceeds(updateDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-1'), {
+    status: 'inactive', updatedAt: serverTimestamp(), updatedBy: 'owner-1',
+  }));
+  const managerDb = testEnv.authenticatedContext('manager-1').firestore();
+  await assertFails(getDoc(doc(managerDb, 'businesses/biz-a/branches/branch-1')));
+  await assertFails(getDoc(doc(managerDb, 'businesses/biz-a/branches/branch-1/sales/sale-1')));
 });
 
 test('active owner can read their business and branch data', async () => {
