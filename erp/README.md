@@ -32,5 +32,8 @@ The current screen is a frontend prototype. Business/branch entries are stored o
 
 Every business-owned record must carry a businessId; branch-scoped records must also carry a branchId. Production security rules and trusted server-side validation are required before enabling writes.
 
+## Cloud rollout safety
+See [CLOUD_DATA_MODEL.md](CLOUD_DATA_MODEL.md) and [ERP_CLOUD_ROLLOUT.md](ERP_CLOUD_ROLLOUT.md). Existing POS/Admin Firestore rules and collections must remain unchanged. ERP cloud writes are not enabled.
+
 ## Run locally
 Open index.html in a modern browser. No build step is required for this prototype.
