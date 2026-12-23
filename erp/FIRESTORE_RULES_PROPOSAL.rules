@@ -52,6 +52,20 @@ service cloud.firestore {
           || branchId in memberData(businessId).branchIds);
     }
 
+    function validBranchCreate() {
+      return request.resource.data.keys().hasAll(['name', 'city', 'status', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['name', 'city', 'status', 'createdAt', 'createdBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.city is string
+        && request.resource.data.city.size() > 0
+        && request.resource.data.city.size() <= 60
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+    }
+
     function validMasterCreate(businessId) {
       return request.resource.data.businessId == businessId
         && request.resource.data.schemaVersion == 1
@@ -86,7 +100,8 @@ service cloud.firestore {
 
       match /branches/{branchId} {
         allow read: if platformAdmin() || validBranchAccess(businessId, branchId);
-        allow create: if platformAdmin() || hasRole(businessId, ['owner', 'admin']);
+        allow create: if (platformAdmin() || hasRole(businessId, ['owner', 'admin']))
+          && validBranchCreate();
         allow update: if platformAdmin()
           || (hasRole(businessId, ['owner', 'admin'])
             && request.resource.data.diff(resource.data).affectedKeys()
