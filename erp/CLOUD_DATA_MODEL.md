@@ -1,7 +1,7 @@
-# FNS ERP Cloud Data Model (Implementation Plan)
+# FNS ERP Cloud Data Model — Version 1
 
-## Status
-This document defines the proposed Firestore structure and permission boundary. It is not a live deployment. Existing POS/Admin rules and records remain unchanged.
+## Status and safety boundary
+This is an implementation contract, not a live database migration. The existing root `firestore.rules`, `firebase.json`, POS/Admin collections and deployed security configuration are intentionally unchanged. ERP data will live only below `businesses/{businessId}`. Do not enable client writes until Emulator Suite tests and a controlled test-business rollout pass.
 
 ## Tenant structure
 ```
@@ -13,44 +13,59 @@ businesses/{businessId}
     purchases/{purchaseId}
     expenses/{expenseId}
     cashbook/{entryId}
+    dailyClosings/{closingId}
+    transfers/{transferId}
   products/{productId}
   suppliers/{supplierId}
   customers/{customerId}
   auditLogs/{eventId}
+  syncEvents/{eventId}
 ```
 
-## Required fields
-- Business document: name, businessType, status, createdAt, createdBy.
-- Member document: uid, role, branchIds, permissions, status, createdAt.
-- Branch document: name, city, status, createdAt.
-- Every branch-scoped transaction: businessId, branchId, createdAt, createdBy, updatedAt, updatedBy.
-- Every stock-changing transaction must keep a reference to its source document and use a transaction/batch on the trusted backend to prevent duplicate stock changes.
+## Required record envelope
+Every business record must include:
+- `schemaVersion: 1`
+- `businessId`, and `branchId` for branch-scoped records
+- `createdAt`, `createdBy`, `updatedAt`, `updatedBy`
+- `status` where lifecycle states apply
+- `sourceSystem` and `sourceRecordId` for records imported from POS/Admin
 
-## Roles
-- platformAdmin: trusted FNS platform operator; provisions businesses and memberships.
-- owner: full access within one business, once provisioned by platformAdmin.
-- admin: manages allowed business operations and members only through a trusted server workflow.
-- manager: operational access only to assigned branches.
-- staff: only explicitly granted actions in assigned branches.
+Use server timestamps for authoritative audit timestamps. Never accept a role, owner UID, business ID, or branch assignment as authorization merely because the client supplied it.
 
-## Security rules
-Firestore rules must check membership from the server-side document at:
-`businesses/{businessId}/members/{request.auth.uid}`.
-Never rely on a businessId or role supplied only by the client. A user cannot create their own membership, grant themselves owner/admin, expand their branchIds, or change their permissions. Membership provisioning must be performed by a trusted Admin SDK backend or the existing platform administrator.
+## Identity and authorization
+- Firebase Authentication establishes identity only.
+- Access is granted by an active membership document at `businesses/{businessId}/members/{uid}`.
+- Roles: platformAdmin, owner, admin, manager, staff. Membership is provisioned only by trusted Admin SDK functions.
+- owner/admin are business-wide only when the membership record explicitly grants that role. Manager/staff must be assigned to specific active branch IDs.
+- Staff permissions must be explicit allow-lists; a UI-hidden button is not a security control.
+- A user must never create or update their own membership, role, permissions, or branchIds.
 
-## Existing system compatibility
-- Keep current top-level collections (products, orders, invoices, customers, app_settings, counters and pos_workspaces) working under their existing rules.
-- New ERP records use the businesses/{businessId}/... namespace.
-- Do not copy/migrate live POS records until field mapping, duplicate handling, branch assignment and rollback have been tested.
-- Do not enable two-way sync until idempotency keys and audit logs are implemented.
+## Multi-device sync contract
+- Firestore is the future shared source of truth; browser localStorage remains demo/cache only until a tested migration is approved.
+- Every create/update/delete command must carry a stable client-generated `operationId` (UUID) and a `schemaVersion`.
+- Trusted backend handlers must store processed operation IDs and reject/replay duplicate commands safely. A retry must not create a second sale, payment, stock movement, refund or cashbook row.
+- Stock changes must be ledgered as immutable movements with source document references. Do not sync a calculated stock number as the only record.
+- Use server timestamps and explicit `updatedAt` ordering. Resolve concurrent edits with version checks; never silently overwrite a newer financial transaction.
+- Keep audit events append-only. Corrections should be reversal/adjustment records, not destructive edits to posted transactions.
+- Use pagination and branch-scoped queries; avoid downloading all businesses into every device.
 
-## Rollout gates
-1. Review and test proposed rules in Firebase Emulator Suite.
-2. Confirm Firebase Authentication providers and provision the first platform administrator securely.
-3. Provision one test business and test users through trusted Admin SDK.
-4. Test cross-business and cross-branch denial cases.
-5. Only then deploy rules and enable cloud writes.
-6. Integrate POS/Admin through a versioned adapter, then migrate/dual-read in a controlled test.
+## POS/Admin compatibility and migration
+- Existing collections remain at their current paths: `products`, `orders`, `invoices`, `customers`, `app_settings`, `counters`, and `pos_workspaces`.
+- Do not move, rename, delete, or bulk-copy existing POS/Admin documents as part of ERP setup.
+- Integrate through a versioned adapter and explicit mapping table. Preserve original document IDs and add source references for traceability.
+- First rollout: create a test business and test branch; validate two devices, offline/retry behaviour, duplicate prevention, permissions and backup/restore.
+- Only after sign-off should production POS/Admin data be mapped into tenant records. Use a staged read-only comparison before enabling writes.
 
-## Explicitly not live yet
-No cloud writes, cloud sync, staff invitations, branch transfers, accounting ledger, or POS/Admin integration are enabled by this proposal.
+## Deployment gates
+1. Review rules and run Firebase Emulator Suite tests for allowed and denied cases.
+2. Confirm verified platform administrator and Firebase Auth users.
+3. Provision a disposable test business and branch using callable functions.
+4. Test cross-business, cross-branch, disabled-user and role-escalation denials.
+5. Verify idempotent retries, audit trail, backup/restore and concurrent edits.
+6. Deploy only the ERP rules after review; do not replace the existing root rules with a proposal.
+7. Enable ERP cloud writes behind an explicit feature flag, then integrate POS/Admin separately.
+
+## Current implementation status
+- Existing POS/Admin Firestore rules are preserved.
+- Trusted provisioning functions exist; member provisioning now validates the target Auth user, rejects disabled accounts and requires at least one valid branch.
+- ERP screens still use browser localStorage. No cloud sync, data migration, or production deployment is enabled.
