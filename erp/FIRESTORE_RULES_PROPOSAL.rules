@@ -86,7 +86,7 @@ service cloud.firestore {
           'businessId', 'schemaVersion', 'createdAt', 'createdBy',
           'updatedAt', 'updatedBy'
         ])
-        && request.resource.data.keys().hasNone([
+        && !request.resource.data.keys().hasAny([
           'uid', 'role', 'permissions', 'branchIds', 'ownerUid'
         ])
         && request.resource.data.businessId == businessId
@@ -103,7 +103,7 @@ service cloud.firestore {
         && request.resource.data.schemaVersion == resource.data.schemaVersion
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.diff(resource.data).affectedKeys().hasNone([
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'businessId', 'schemaVersion', 'createdAt', 'createdBy',
           'branchId', 'uid', 'role', 'permissions', 'branchIds', 'ownerUid'
         ])
