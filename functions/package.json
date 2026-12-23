@@ -1,10 +1,13 @@
 {
   "name": "fns-erp-functions",
   "private": true,
-  "engines": { "node": "20" },
+  "engines": {
+    "node": "20"
+  },
   "main": "index.js",
   "scripts": {
-    "lint": "node --check index.js"
+    "lint": "node --check index.js && node --check sync-operations.js && node --check test/sync-operations.test.js",
+    "test": "node --test"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",
