@@ -38,6 +38,9 @@ async function seed() {
     await setDoc(doc(db, 'businesses/biz-a/members/staff-1'), {
       uid: 'staff-1', role: 'staff', branchIds: ['branch-1'], status: 'active',
     });
+    await setDoc(doc(db, 'businesses/biz-a/members/inactive-1'), {
+      uid: 'inactive-1', role: 'manager', branchIds: ['branch-1'], status: 'inactive',
+    });
   });
 }
 
@@ -61,6 +64,15 @@ beforeEach(async () => {
 test('unauthenticated users cannot read tenant data', async () => {
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, 'businesses/biz-a')));
+});
+
+test('authenticated non-members and inactive members cannot read tenant data', async () => {
+  const nonMemberDb = testEnv.authenticatedContext('outsider-1').firestore();
+  await assertFails(getDoc(doc(nonMemberDb, 'businesses/biz-a')));
+  await assertFails(getDoc(doc(nonMemberDb, 'businesses/biz-a/products/product-1')));
+  const inactiveDb = testEnv.authenticatedContext('inactive-1').firestore();
+  await assertFails(getDoc(doc(inactiveDb, 'businesses/biz-a')));
+  await assertFails(getDoc(doc(inactiveDb, 'businesses/biz-a/branches/branch-1')));
 });
 
 test('active owner can read their business and branch data', async () => {
