@@ -66,6 +66,20 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid;
     }
 
+    function validBranchUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'city', 'status', 'updatedAt', 'updatedBy'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.city is string
+        && request.resource.data.city.size() > 0
+        && request.resource.data.city.size() <= 60
+        && request.resource.data.status in ['active', 'inactive']
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
     function validMasterCreate(businessId) {
       return request.resource.data.businessId == businessId
         && request.resource.data.schemaVersion == 1
@@ -103,10 +117,7 @@ service cloud.firestore {
         allow create: if (platformAdmin() || hasRole(businessId, ['owner', 'admin']))
           && validBranchCreate();
         allow update: if platformAdmin()
-          || (hasRole(businessId, ['owner', 'admin'])
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['name', 'city', 'status', 'updatedAt', 'updatedBy'])
-            && request.resource.data.updatedBy == request.auth.uid);
+          || (hasRole(businessId, ['owner', 'admin']) && validBranchUpdate());
         allow delete: if false;
 
         // Financial/stock posting is backend-only until idempotent trusted handlers exist.
