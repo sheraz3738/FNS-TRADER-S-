@@ -82,16 +82,32 @@ service cloud.firestore {
     }
 
     function validMasterCreate(businessId) {
-      return request.resource.data.businessId == businessId
+      return request.resource.data.keys().hasAll([
+          'businessId', 'schemaVersion', 'createdAt', 'createdBy',
+          'updatedAt', 'updatedBy'
+        ])
+        && !request.resource.data.keys().hasAny([
+          'uid', 'role', 'permissions', 'branchIds', 'ownerUid'
+        ])
+        && request.resource.data.businessId == businessId
         && request.resource.data.schemaVersion == 1
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
     }
 
     function validMasterUpdate(businessId) {
       return resource.data.businessId == businessId
-        && request.resource.data.businessId == businessId
+        && request.resource.data.businessId == resource.data.businessId
         && request.resource.data.schemaVersion == resource.data.schemaVersion
+        && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.createdBy == resource.data.createdBy
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'businessId', 'schemaVersion', 'createdAt', 'createdBy',
+          'branchId', 'uid', 'role', 'permissions', 'branchIds', 'ownerUid'
+        ])
+        && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
     }
 

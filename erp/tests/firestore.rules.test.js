@@ -31,7 +31,8 @@ async function seed() {
       businessId: 'biz-a', branchId: 'branch-1', total: 100,
     });
     await setDoc(doc(db, 'businesses/biz-a/products/product-1'), {
-      businessId: 'biz-a', schemaVersion: 1, createdBy: 'manager-1', name: 'Test item',
+      businessId: 'biz-a', schemaVersion: 1, createdAt: new Date(), createdBy: 'manager-1',
+      updatedAt: new Date(), updatedBy: 'manager-1', name: 'Test item',
     });
     await setDoc(doc(db, 'businesses/biz-a/members/owner-1'), {
       uid: 'owner-1', role: 'owner', branchIds: ['branch-1'], status: 'active',
@@ -130,10 +131,12 @@ test('members cannot create or escalate membership', async () => {
 test('manager can create a correctly scoped master product', async () => {
   const db = testEnv.authenticatedContext('manager-1').firestore();
   await assertSucceeds(setDoc(doc(db, 'businesses/biz-a/products/product-2'), {
-    businessId: 'biz-a', schemaVersion: 1, createdBy: 'manager-1', name: 'New item',
+    businessId: 'biz-a', schemaVersion: 1, createdAt: serverTimestamp(), createdBy: 'manager-1',
+    updatedAt: serverTimestamp(), updatedBy: 'manager-1', name: 'New item',
   }));
   await assertFails(setDoc(doc(db, 'businesses/biz-a/products/forged'), {
-    businessId: 'biz-b', schemaVersion: 1, createdBy: 'manager-1', name: 'Forged',
+    businessId: 'biz-b', schemaVersion: 1, createdAt: serverTimestamp(), createdBy: 'manager-1',
+    updatedAt: serverTimestamp(), updatedBy: 'manager-1', name: 'Forged',
   }));
 });
 
@@ -204,3 +207,36 @@ test('business provisioning is backend-only, including for verified platform adm
   }));
   await assertSucceeds(getDoc(doc(verified, 'businesses/biz-a')));
 });
+
+test('master records require server timestamps and cannot carry membership privilege fields', async () => {
+  const db = testEnv.authenticatedContext('manager-1').firestore();
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/products/no-envelope'), {
+    businessId: 'biz-a', schemaVersion: 1, createdBy: 'manager-1', name: 'Missing envelope',
+  }));
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/products/forged-role'), {
+    businessId: 'biz-a', schemaVersion: 1, createdAt: serverTimestamp(), createdBy: 'manager-1',
+    updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+    role: 'owner', permissions: {all: true}, branchIds: ['branch-2'], name: 'Forged privilege data',
+  }));
+});
+
+test('master record updates cannot rewrite immutable tenant or creator metadata', async () => {
+  const db = testEnv.authenticatedContext('manager-1').firestore();
+  const ref = doc(db, 'businesses/biz-a/products/product-1');
+  await assertSucceeds(updateDoc(ref, {
+    name: 'Renamed item', updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+  }));
+  await assertFails(updateDoc(ref, {
+    createdBy: 'attacker', updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+  }));
+  await assertFails(updateDoc(ref, {
+    businessId: 'biz-b', updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+  }));
+  await assertFails(updateDoc(ref, {
+    role: 'owner', updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+  }));
+  await assertFails(updateDoc(ref, {
+    updatedAt: serverTimestamp(), updatedBy: 'attacker',
+  }));
+});
+
