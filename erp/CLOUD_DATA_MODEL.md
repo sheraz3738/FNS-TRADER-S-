@@ -43,7 +43,7 @@ Use server timestamps for authoritative audit timestamps. Never accept a role, o
 ## Multi-device sync contract
 - Firestore is the future shared source of truth; browser localStorage remains demo/cache only until a tested migration is approved.
 - Every create/update/delete command must carry a stable client-generated `operationId` (UUID) and a `schemaVersion`.
-- Trusted backend handlers must store processed operation IDs and reject/replay duplicate commands safely. A retry must not create a second sale, payment, stock movement, refund or cashbook row.
+- Trusted backend handlers must store processed operation IDs and reject/replay duplicate commands safely. `functions/sync-operations.js` provides a transaction helper that hashes canonical JSON payloads, scopes operation markers to the tenant, and returns the original result for an identical retry; reuse with a changed actor or payload is rejected. A retry must not create a second sale, payment, stock movement, refund or cashbook row. The helper is not yet wired into production callable handlers.
 - Stock changes must be ledgered as immutable movements with source document references. Do not sync a calculated stock number as the only record.
 - Use server timestamps and explicit `updatedAt` ordering. Resolve concurrent edits with version checks; never silently overwrite a newer financial transaction.
 - Keep audit events append-only. Corrections should be reversal/adjustment records, not destructive edits to posted transactions.

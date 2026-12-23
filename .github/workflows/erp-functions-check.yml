@@ -33,3 +33,6 @@ jobs:
       - name: Check backend JavaScript syntax
         working-directory: functions
         run: npm run lint
+      - name: Run backend unit tests
+        working-directory: functions
+        run: npm test
