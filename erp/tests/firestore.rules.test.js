@@ -136,6 +136,27 @@ test('only owner/admin can create a strictly validated branch', async () => {
   }));
 });
 
+test('branch updates validate fields, status and server-authored audit identity', async () => {
+  const ownerDb = testEnv.authenticatedContext('owner-1').firestore();
+  await assertSucceeds(updateDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-1'), {
+    name: 'Main Updated', city: 'Karachi', status: 'inactive',
+    updatedAt: serverTimestamp(), updatedBy: 'owner-1',
+  }));
+  await assertFails(updateDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-1'), {
+    updatedAt: serverTimestamp(), updatedBy: 'attacker',
+  }));
+  await assertFails(updateDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-1'), {
+    status: 'deleted', updatedAt: serverTimestamp(), updatedBy: 'owner-1',
+  }));
+  await assertFails(updateDoc(doc(ownerDb, 'businesses/biz-a/branches/branch-1'), {
+    ownerUid: 'attacker', updatedAt: serverTimestamp(), updatedBy: 'owner-1',
+  }));
+  const managerDb = testEnv.authenticatedContext('manager-1').firestore();
+  await assertFails(updateDoc(doc(managerDb, 'businesses/biz-a/branches/branch-1'), {
+    name: 'Manager Edit', updatedAt: serverTimestamp(), updatedBy: 'manager-1',
+  }));
+});
+
 test('business provisioning is backend-only, including for verified platform admin', async () => {
   const unverified = testEnv.authenticatedContext('platform-1', {
     email: 'customer_3343738405@fns.com', email_verified: false,
