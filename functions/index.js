@@ -3,6 +3,7 @@ const {setGlobalOptions} = require("firebase-functions/v2");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getAuth} = require("firebase-admin/auth");
+const validation = require("./validation");
 
 initializeApp();
 setGlobalOptions({region: "asia-south1", maxInstances: 5});
@@ -19,10 +20,19 @@ function requirePlatformAdmin(request) {
 }
 
 function requiredText(value, field, max = 80) {
-  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
-    throw new HttpsError("invalid-argument", field + " is required and must be " + max + " characters or fewer.");
+  try {
+    return validation.requiredText(value, field, max);
+  } catch (error) {
+    throw new HttpsError(error.code || "invalid-argument", error.message);
   }
-  return value.trim();
+}
+
+function requireProvisionableUser(user, subject) {
+  try {
+    return validation.assertProvisionableUser(user, subject);
+  } catch (error) {
+    throw new HttpsError(error.code || "failed-precondition", error.message);
+  }
 }
 
 exports.provisionErpBusiness = onCall(async (request) => {
@@ -34,8 +44,7 @@ exports.provisionErpBusiness = onCall(async (request) => {
   const ownerUid = request.data && request.data.ownerUid ? requiredText(request.data.ownerUid, "Owner UID", 128) : uid;
   let ownerUser;
   try { ownerUser = await getAuth().getUser(ownerUid); } catch (_) { throw new HttpsError("not-found", "The selected owner account was not found in Firebase Authentication."); }
-  if (ownerUser.disabled) throw new HttpsError("failed-precondition", "A disabled Firebase Authentication user cannot own an ERP business.");
-  if (ownerUser.emailVerified !== true) throw new HttpsError("failed-precondition", "The selected owner must have a verified email address.");
+  requireProvisionableUser(ownerUser, "owner");
 
   const businessRef = db.collection("businesses").doc();
   const branchRef = businessRef.collection("branches").doc();
@@ -78,8 +87,10 @@ exports.provisionErpMember = onCall(async (request) => {
   if (!["admin", "manager", "staff"].includes(role)) {
     throw new HttpsError("invalid-argument", "Role must be admin, manager or staff. Owner access is provisioned separately.");
   }
-  if (!Array.isArray(branchIds) || branchIds.length < 1 || branchIds.length > 100 || branchIds.some(x => typeof x !== "string" || !x.trim() || x !== x.trim() || x.length > 128) || new Set(branchIds).size !== branchIds.length) {
-    throw new HttpsError("invalid-argument", "branchIds must contain 1 to 100 unique valid branch IDs.");
+  try {
+    validation.validateBranchIds(branchIds);
+  } catch (error) {
+    throw new HttpsError(error.code || "invalid-argument", error.message);
   }
 
   // Resolve the target identity before granting any business membership.
@@ -89,12 +100,7 @@ exports.provisionErpMember = onCall(async (request) => {
   } catch (_) {
     throw new HttpsError("not-found", "The selected user account was not found in Firebase Authentication.");
   }
-  if (targetUser.disabled) {
-    throw new HttpsError("failed-precondition", "A disabled Firebase Authentication user cannot be added to ERP.");
-  }
-  if (targetUser.emailVerified !== true) {
-    throw new HttpsError("failed-precondition", "The selected member must have a verified email address.");
-  }
+  requireProvisionableUser(targetUser, "member");
 
   const businessRef = db.collection("businesses").doc(businessId);
   const memberRef = businessRef.collection("members").doc(memberUid);
