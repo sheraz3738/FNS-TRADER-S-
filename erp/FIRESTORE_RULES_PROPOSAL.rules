@@ -1,99 +1,123 @@
-// PROPOSAL ONLY — do not deploy as a replacement for the current rules yet.
-// Merge these matches into the existing rules only after Emulator Suite tests.
-// Existing top-level collection rules must remain intact.
+// PROPOSAL ONLY — tested separately with the ERP Firestore Emulator config.
+// Do not replace root firestore.rules or deploy until the rollout gates pass.
+// Existing POS/Admin collections and rules remain untouched.
 
-function signedIn() {
-  return request.auth != null;
-}
+rules_version = '2';
 
-function platformAdmin() {
-  return signedIn()
-    && request.auth.token.email == 'customer_3343738405@fns.com';
-}
-
-function memberDoc(businessId) {
-  return get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data;
-}
-
-function activeMember(businessId) {
-  return signedIn()
-    && exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid))
-    && memberDoc(businessId).status == 'active';
-}
-
-function hasRole(businessId, roles) {
-  return activeMember(businessId) && memberDoc(businessId).role in roles;
-}
-
-function assignedBranch(businessId, branchId) {
-  return activeMember(businessId)
-    && (memberDoc(businessId).role in ['owner', 'admin']
-      || branchId in memberDoc(businessId).branchIds);
-}
-
-function validTenantFields(businessId, branchId) {
-  return request.resource.data.businessId == businessId
-    && request.resource.data.branchId == branchId;
-}
-
-match /businesses/{businessId} {
-  // First business and memberships can only be provisioned by trusted platform admin.
-  allow create: if platformAdmin();
-  allow read: if platformAdmin() || activeMember(businessId);
-  allow update: if platformAdmin()
-    || (hasRole(businessId, ['owner'])
-      && request.resource.data.diff(resource.data).affectedKeys()
-        .hasOnly(['name', 'businessType', 'updatedAt']));
-  allow delete: if false;
-
-  match /members/{uid} {
-    allow read: if platformAdmin()
-      || (signedIn() && request.auth.uid == uid && activeMember(businessId));
-    allow create, update, delete: if platformAdmin();
-  }
-
-  match /branches/{branchId} {
-    allow read: if platformAdmin() || assignedBranch(businessId, branchId);
-    allow create, update: if platformAdmin() || hasRole(businessId, ['owner', 'admin']);
-    allow delete: if false;
-
-    match /{collection}/{recordId} {
-      allow read: if platformAdmin()
-        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
-          && assignedBranch(businessId, branchId));
-
-      allow create: if platformAdmin()
-        || (collection in ['sales', 'purchases', 'expenses', 'cashbook']
-          && assignedBranch(businessId, branchId)
-          && validTenantFields(businessId, branchId)
-          && request.resource.data.createdBy == request.auth.uid);
-
-      allow update: if platformAdmin()
-        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
-          && hasRole(businessId, ['owner', 'admin', 'manager'])
-          && assignedBranch(businessId, branchId)
-          && resource.data.businessId == businessId
-          && resource.data.branchId == branchId
-          && request.resource.data.businessId == businessId
-          && request.resource.data.branchId == branchId);
-
-      allow delete: if platformAdmin()
-        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
-          && hasRole(businessId, ['owner', 'admin'])
-          && assignedBranch(businessId, branchId));
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
     }
-  }
 
-  match /{collection}/{recordId} {
-    allow read: if platformAdmin()
-      || (collection in ['products', 'suppliers', 'customers', 'auditLogs']
-        && activeMember(businessId));
-    allow create, update: if platformAdmin()
-      || (collection in ['products', 'suppliers', 'customers']
-        && hasRole(businessId, ['owner', 'admin', 'manager'])
-        && request.resource.data.businessId == businessId);
-    allow delete: if platformAdmin()
-      || (collection in ['products', 'suppliers', 'customers']
-        && hasRole(businessId, ['owner', 'admin']));
+    function platformAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'customer_3343738405@fns.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function businessExists(businessId) {
+      return exists(/databases/$(database)/documents/businesses/$(businessId));
+    }
+
+    function activeBusiness(businessId) {
+      return businessExists(businessId)
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.status == 'active';
+    }
+
+    function memberExists(businessId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid));
+    }
+
+    function memberData(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data;
+    }
+
+    function activeMember(businessId) {
+      return activeBusiness(businessId)
+        && memberExists(businessId)
+        && memberData(businessId).status == 'active';
+    }
+
+    function hasRole(businessId, roles) {
+      return activeMember(businessId) && memberData(businessId).role in roles;
+    }
+
+    function validBranchAccess(businessId, branchId) {
+      return activeMember(businessId)
+        && exists(/databases/$(database)/documents/businesses/$(businessId)/branches/$(branchId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)/branches/$(branchId)).data.status == 'active'
+        && (memberData(businessId).role in ['owner', 'admin']
+          || branchId in memberData(businessId).branchIds);
+    }
+
+    function validMasterCreate(businessId) {
+      return request.resource.data.businessId == businessId
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.createdBy == request.auth.uid;
+    }
+
+    function validMasterUpdate(businessId) {
+      return resource.data.businessId == businessId
+        && request.resource.data.businessId == businessId
+        && request.resource.data.schemaVersion == resource.data.schemaVersion
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    match /businesses/{businessId} {
+      // Business/member provisioning is performed by trusted Admin SDK functions.
+      allow create: if platformAdmin();
+      allow read: if platformAdmin() || activeMember(businessId);
+      allow update: if platformAdmin()
+        || (hasRole(businessId, ['owner'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'businessType', 'updatedAt', 'updatedBy'])
+          && request.resource.data.updatedBy == request.auth.uid);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if platformAdmin()
+          || (signedIn() && request.auth.uid == uid && activeMember(businessId));
+        allow create, update, delete: if false;
+      }
+
+      match /branches/{branchId} {
+        allow read: if platformAdmin() || validBranchAccess(businessId, branchId);
+        allow create: if platformAdmin() || hasRole(businessId, ['owner', 'admin']);
+        allow update: if platformAdmin()
+          || (hasRole(businessId, ['owner', 'admin'])
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'city', 'status', 'updatedAt', 'updatedBy'])
+            && request.resource.data.updatedBy == request.auth.uid);
+        allow delete: if false;
+
+        // Financial/stock posting is backend-only until idempotent trusted handlers exist.
+        match /{collection}/{recordId} {
+          allow read: if platformAdmin()
+            || (collection in ['stock', 'sales', 'purchases', 'expenses',
+              'cashbook', 'dailyClosings', 'transfers']
+              && validBranchAccess(businessId, branchId));
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /{collection}/{recordId} {
+        allow read: if platformAdmin()
+          || (collection in ['products', 'suppliers', 'customers']
+            && activeMember(businessId))
+          || (collection == 'auditLogs'
+            && hasRole(businessId, ['owner', 'admin']));
+        allow create: if collection in ['products', 'suppliers', 'customers']
+          && hasRole(businessId, ['owner', 'admin', 'manager'])
+          && validMasterCreate(businessId);
+        allow update: if collection in ['products', 'suppliers', 'customers']
+          && hasRole(businessId, ['owner', 'admin', 'manager'])
+          && validMasterUpdate(businessId);
+        // Audit logs and sync events are append-only/backend-only.
+        allow delete: if false;
+      }
+    }
   }
 }
