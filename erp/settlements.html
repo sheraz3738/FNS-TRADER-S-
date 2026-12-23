@@ -24,6 +24,7 @@ const today=new Date().toISOString().slice(0,10);$('supplierDate').value=today;$
 let settlements=read(SET);
 function settled(type,id){return settlements.filter(x=>x.type===type&&x.sourceId===id).reduce((n,x)=>n+Number(x.amount||0),0)}
 function supplierCredit(){return read(CREDIT).find(x=>x.id===$('supplierCredit').value)}
+function fillSupplierTarget(){const credit=supplierCredit(),purchases=read('fns_erp_purchase_demo_v1'),supplier=String(credit?.supplier||'').trim().toLowerCase(),el=$('supplierTargetPurchase'),eligible=purchases.filter(p=>String(p.supplier||'').trim().toLowerCase()===supplier);el.innerHTML='<option value="">Select supplier bill</option>'+eligible.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.invoice||p.id)+' · '+esc(p.date||'')+'</option>').join('');if(credit?.purchaseId&&eligible.some(p=>p.id===credit.purchaseId))el.value=credit.purchaseId}
 function salesReturn(){return read(SRET).find(x=>x.id===$('customerReturn').value)}
 function supplierOpen(x){return Math.max(0,Number(x.amount||0)-settled('supplier',x.id))}
 function customerOpen(x){return Math.max(0,Number(x.netAmount||0)-settled('customer',x.id))}
