@@ -25,8 +25,8 @@ async function seed() {
     await setDoc(doc(db, 'businesses/biz-c/members/owner-c'), {
       uid: 'owner-c', role: 'owner', branchIds: [], status: 'active',
     });
-    await setDoc(doc(db, 'businesses/biz-a/branches/branch-1'), { name: 'Main', status: 'active' });
-    await setDoc(doc(db, 'businesses/biz-a/branches/branch-2'), { name: 'Other', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-a/branches/branch-1'), { name: 'Main', city: 'Karachi', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-a/branches/branch-2'), { name: 'Other', city: 'Karachi', status: 'active' });
     await setDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1'), {
       businessId: 'biz-a', branchId: 'branch-1', total: 100,
     });
