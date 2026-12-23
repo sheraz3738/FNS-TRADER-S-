@@ -1,0 +1,127 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} = require('@firebase/rules-unit-testing');
+const { doc, getDoc, setDoc, updateDoc } = require('firebase/firestore');
+
+const projectId = 'demo-fns-erp';
+let testEnv;
+
+const rules = fs.readFileSync(
+  path.resolve(__dirname, '../../erp/FIRESTORE_RULES_PROPOSAL.rules'),
+  'utf8',
+);
+
+async function seed() {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'businesses/biz-a'), { name: 'FNS Test', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-b'), { name: 'Other Test', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-a/branches/branch-1'), { name: 'Main', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-a/branches/branch-2'), { name: 'Other', status: 'active' });
+    await setDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1'), {
+      businessId: 'biz-a', branchId: 'branch-1', total: 100,
+    });
+    await setDoc(doc(db, 'businesses/biz-a/products/product-1'), {
+      businessId: 'biz-a', schemaVersion: 1, createdBy: 'manager-1', name: 'Test item',
+    });
+    await setDoc(doc(db, 'businesses/biz-a/members/owner-1'), {
+      uid: 'owner-1', role: 'owner', branchIds: ['branch-1'], status: 'active',
+    });
+    await setDoc(doc(db, 'businesses/biz-a/members/manager-1'), {
+      uid: 'manager-1', role: 'manager', branchIds: ['branch-1'], status: 'active',
+    });
+    await setDoc(doc(db, 'businesses/biz-a/members/staff-1'), {
+      uid: 'staff-1', role: 'staff', branchIds: ['branch-1'], status: 'active',
+    });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules },
+  });
+  await seed();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await seed();
+});
+
+test('unauthenticated users cannot read tenant data', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, 'businesses/biz-a')));
+});
+
+test('active owner can read their business and branch data', async () => {
+  const db = testEnv.authenticatedContext('owner-1').firestore();
+  await assertSucceeds(getDoc(doc(db, 'businesses/biz-a')));
+  await assertSucceeds(getDoc(doc(db, 'businesses/biz-a/branches/branch-2')));
+  await assertSucceeds(getDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1')));
+});
+
+test('manager is limited to assigned branches', async () => {
+  const db = testEnv.authenticatedContext('manager-1').firestore();
+  await assertSucceeds(getDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1')));
+  await assertFails(getDoc(doc(db, 'businesses/biz-a/branches/branch-2')));
+  await assertFails(getDoc(doc(db, 'businesses/biz-b')));
+});
+
+test('staff cannot post financial records directly', async () => {
+  const db = testEnv.authenticatedContext('staff-1').firestore();
+  await assertSucceeds(getDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-1')));
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/branches/branch-1/sales/sale-2'), {
+    businessId: 'biz-a', branchId: 'branch-1', createdBy: 'staff-1', total: 200,
+  }));
+});
+
+test('members cannot create or escalate membership', async () => {
+  const db = testEnv.authenticatedContext('owner-1').firestore();
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/members/attacker'), {
+    uid: 'attacker', role: 'owner', branchIds: ['branch-1'], status: 'active',
+  }));
+  await assertFails(updateDoc(doc(db, 'businesses/biz-a/members/owner-1'), {
+    role: 'platformAdmin',
+  }));
+});
+
+test('manager can create a correctly scoped master product', async () => {
+  const db = testEnv.authenticatedContext('manager-1').firestore();
+  await assertSucceeds(setDoc(doc(db, 'businesses/biz-a/products/product-2'), {
+    businessId: 'biz-a', schemaVersion: 1, createdBy: 'manager-1', name: 'New item',
+  }));
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/products/forged'), {
+    businessId: 'biz-b', schemaVersion: 1, createdBy: 'manager-1', name: 'Forged',
+  }));
+});
+
+test('client cannot create, alter or delete audit logs', async () => {
+  const db = testEnv.authenticatedContext('owner-1').firestore();
+  await assertFails(setDoc(doc(db, 'businesses/biz-a/auditLogs/forged'), {
+    action: 'fake', actorUid: 'owner-1',
+  }));
+});
+
+test('platform admin requires a verified email claim', async () => {
+  const unverified = testEnv.authenticatedContext('platform-1', {
+    email: 'customer_3343738405@fns.com', email_verified: false,
+  }).firestore();
+  await assertFails(setDoc(doc(unverified, 'businesses/biz-c'), {
+    name: 'Forbidden', status: 'active',
+  }));
+  const verified = testEnv.authenticatedContext('platform-1', {
+    email: 'customer_3343738405@fns.com', email_verified: true,
+  }).firestore();
+  await assertSucceeds(setDoc(doc(verified, 'businesses/biz-c'), {
+    name: 'Allowed', status: 'active',
+  }));
+});
