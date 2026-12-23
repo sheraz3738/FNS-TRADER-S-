@@ -112,17 +112,18 @@ test('client cannot create, alter or delete audit logs', async () => {
   }));
 });
 
-test('platform admin requires a verified email claim', async () => {
+test('business provisioning is backend-only, including for verified platform admin', async () => {
   const unverified = testEnv.authenticatedContext('platform-1', {
     email: 'customer_3343738405@fns.com', email_verified: false,
   }).firestore();
-  await assertFails(setDoc(doc(unverified, 'businesses/biz-c'), {
+  await assertFails(setDoc(doc(unverified, 'businesses/biz-unverified'), {
     name: 'Forbidden', status: 'active',
   }));
   const verified = testEnv.authenticatedContext('platform-1', {
     email: 'customer_3343738405@fns.com', email_verified: true,
   }).firestore();
-  await assertSucceeds(setDoc(doc(verified, 'businesses/biz-c'), {
-    name: 'Allowed', status: 'active',
+  await assertFails(setDoc(doc(verified, 'businesses/biz-client-create'), {
+    name: 'Client side forbidden', status: 'active',
   }));
+  await assertSucceeds(getDoc(doc(verified, 'businesses/biz-a')));
 });
