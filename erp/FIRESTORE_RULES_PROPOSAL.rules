@@ -12,6 +12,7 @@ service cloud.firestore {
 
     function platformAdmin() {
       return signedIn()
+        && request.auth.token.keys().hasAll(['email', 'email_verified'])
         && request.auth.token.email == 'customer_3343738405@fns.com'
         && request.auth.token.email_verified == true;
     }
