@@ -35,6 +35,7 @@ exports.provisionErpBusiness = onCall(async (request) => {
   let ownerUser;
   try { ownerUser = await getAuth().getUser(ownerUid); } catch (_) { throw new HttpsError("not-found", "The selected owner account was not found in Firebase Authentication."); }
   if (ownerUser.disabled) throw new HttpsError("failed-precondition", "A disabled Firebase Authentication user cannot own an ERP business.");
+  if (ownerUser.emailVerified !== true) throw new HttpsError("failed-precondition", "The selected owner must have a verified email address.");
 
   const businessRef = db.collection("businesses").doc();
   const branchRef = businessRef.collection("branches").doc();
@@ -77,7 +78,7 @@ exports.provisionErpMember = onCall(async (request) => {
   if (!["admin", "manager", "staff"].includes(role)) {
     throw new HttpsError("invalid-argument", "Role must be admin, manager or staff. Owner access is provisioned separately.");
   }
-  if (!Array.isArray(branchIds) || branchIds.length < 1 || branchIds.length > 100 || branchIds.some(x => typeof x !== "string" || !x.trim() || x.length > 128) || new Set(branchIds).size !== branchIds.length) {
+  if (!Array.isArray(branchIds) || branchIds.length < 1 || branchIds.length > 100 || branchIds.some(x => typeof x !== "string" || !x.trim() || x !== x.trim() || x.length > 128) || new Set(branchIds).size !== branchIds.length) {
     throw new HttpsError("invalid-argument", "branchIds must contain 1 to 100 unique valid branch IDs.");
   }
 
@@ -90,6 +91,9 @@ exports.provisionErpMember = onCall(async (request) => {
   }
   if (targetUser.disabled) {
     throw new HttpsError("failed-precondition", "A disabled Firebase Authentication user cannot be added to ERP.");
+  }
+  if (targetUser.emailVerified !== true) {
+    throw new HttpsError("failed-precondition", "The selected member must have a verified email address.");
   }
 
   const businessRef = db.collection("businesses").doc(businessId);
