@@ -32,7 +32,9 @@ exports.provisionErpBusiness = onCall(async (request) => {
   const branchName = requiredText(request.data && request.data.branchName, "Initial branch name", 80);
   const city = requiredText(request.data && request.data.city, "City", 60);
   const ownerUid = request.data && request.data.ownerUid ? requiredText(request.data.ownerUid, "Owner UID", 128) : uid;
-  try { await getAuth().getUser(ownerUid); } catch (_) { throw new HttpsError("not-found", "The selected owner account was not found in Firebase Authentication."); }
+  let ownerUser;
+  try { ownerUser = await getAuth().getUser(ownerUid); } catch (_) { throw new HttpsError("not-found", "The selected owner account was not found in Firebase Authentication."); }
+  if (ownerUser.disabled) throw new HttpsError("failed-precondition", "A disabled Firebase Authentication user cannot own an ERP business.");
 
   const businessRef = db.collection("businesses").doc();
   const branchRef = businessRef.collection("branches").doc();
@@ -100,8 +102,8 @@ exports.provisionErpMember = onCall(async (request) => {
     if (existing.exists) throw new HttpsError("already-exists", "This user is already a member of the business.");
     const branchRefs = branchIds.map(id => businessRef.collection("branches").doc(id));
     const branchSnaps = await Promise.all(branchRefs.map(ref => tx.get(ref)));
-    if (branchSnaps.some(snap => !snap.exists)) {
-      throw new HttpsError("invalid-argument", "One or more branch IDs do not belong to this business.");
+    if (branchSnaps.some(snap => !snap.exists || snap.get("status") !== "active")) {
+      throw new HttpsError("invalid-argument", "Every assigned branch must exist, be active and belong to this business.");
     }
     const now = FieldValue.serverTimestamp();
     tx.create(memberRef, {
