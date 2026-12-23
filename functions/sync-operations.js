@@ -68,8 +68,7 @@ async function runIdempotentOperation({
   });
   if (!db || typeof db.runTransaction !== "function" || !operationRef ||
       typeof operationRef.get !== "function" || typeof operationRef.path !== "string" ||
-      !operationRef.path.startsWith("businesses/" + businessId + "/syncEvents/") ||
-      !operationRef.path.endsWith("/" + operationId)) {
+      operationRef.path !== "businesses/" + businessId + "/syncEvents/" + operationId) {
     throw new SyncOperationError("invalid-argument", "operationRef must be the tenant sync event document for this operation.");
   }
   if (createdAt === undefined || typeof apply !== "function") {
