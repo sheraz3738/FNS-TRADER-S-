@@ -103,11 +103,27 @@ test("rejects reuse of an operationId with a changed payload or actor", async ()
   );
 });
 
-test("requires the operation marker to be inside the matching tenant path", async () => {
+test("requires the operation marker to be the exact tenant event document path", async () => {
   const db = fakeFirestore();
   await assert.rejects(runIdempotentOperation({
     db, operationRef: {path: "businesses/shop-2/syncEvents/" + operationId, get() {}},
     businessId: "shop-1", actorUid: "user-1", operationId,
     payload: {}, createdAt: "server-time", apply: async () => ({})
   }), /tenant sync event document/);
+  await assert.rejects(runIdempotentOperation({
+    db, operationRef: {path: "businesses/shop-1/syncEvents/nested/" + operationId, get() {}},
+    businessId: "shop-1", actorUid: "user-1", operationId,
+    payload: {}, createdAt: "server-time", apply: async () => ({})
+  }), /tenant sync event document/);
+});
+
+test("does not commit the idempotency marker when the business mutation fails", async () => {
+  const db = fakeFirestore();
+  const args = {
+    db, operationRef: operationRef(), businessId: "shop-1", actorUid: "user-1",
+    operationId, schemaVersion: 1, payload: {saleId: "sale-fail"},
+    createdAt: "server-time", apply: async () => { throw new Error("simulated write failure"); }
+  };
+  await assert.rejects(runIdempotentOperation(args), /simulated write failure/);
+  assert.equal(db.records.size, 0);
 });
