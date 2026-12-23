@@ -1,0 +1,9 @@
+{
+  "firestore": {
+    "rules": "erp/FIRESTORE_RULES_PROPOSAL.rules"
+  },
+  "emulators": {
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false }
+  }
+}

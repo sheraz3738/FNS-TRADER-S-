@@ -1,0 +1,31 @@
+name: ERP Firestore Rules Emulator Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'erp/FIRESTORE_RULES_PROPOSAL.rules'
+      - 'erp/tests/**'
+      - 'firebase.erp-emulator.json'
+      - '.github/workflows/erp-firestore-rules-emulator.yml'
+  pull_request:
+    paths:
+      - 'erp/FIRESTORE_RULES_PROPOSAL.rules'
+      - 'erp/tests/**'
+      - 'firebase.erp-emulator.json'
+      - '.github/workflows/erp-firestore-rules-emulator.yml'
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install test dependencies
+        working-directory: erp/tests
+        run: npm install
+      - name: Run Firestore Emulator security tests
+        working-directory: erp/tests
+        run: npm test
