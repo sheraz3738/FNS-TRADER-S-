@@ -67,8 +67,9 @@ service cloud.firestore {
     }
 
     match /businesses/{businessId} {
-      // Business/member provisioning is performed by trusted Admin SDK functions.
-      allow create: if platformAdmin();
+      // Business provisioning must use the trusted Admin SDK callable function.
+      // Admin SDK writes bypass client rules; no client may create a tenant document.
+      allow create: if false;
       allow read: if platformAdmin() || activeMember(businessId);
       allow update: if platformAdmin()
         || (hasRole(businessId, ['owner'])
