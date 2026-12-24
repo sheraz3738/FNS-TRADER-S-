@@ -298,7 +298,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           if (logoBytes.isEmpty) {
             try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
           }
-          final pdf = pw.Document();
           final business = (data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
           final address = (data['address'] ?? '').toString();
           final phone = (data['phone'] ?? '').toString();
@@ -307,9 +306,26 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final rows = (data['rows'] as List? ?? const []);
           final totals = (data['totals'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
           final footer = (data['footer'] ?? '').toString().split('\n').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
-          final receiptRows = <pw.Widget>[];
-          for (var i = 0; i < rows.length; i++) {
-            final row = (rows[i] as List).map((v) => v.toString().trim()).toList();
+          final profile = await CapabilityProfile.load();
+          final generator = Generator(PaperSize.mm80, profile);
+          final bytes = <int>[]..addAll(generator.reset());
+          if (logoBytes.isNotEmpty) {
+            final decodedLogo = img.decodeImage(logoBytes);
+            if (decodedLogo != null) {
+              final logo = img.copyResize(decodedLogo, width: 384);
+              bytes.addAll(generator.image(logo, align: PosAlign.center));
+              bytes.addAll(generator.feed(1));
+            }
+          }
+          bytes.addAll(generator.text(business, styles: PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
+          if (address.isNotEmpty) bytes.addAll(generator.text(address, styles: PosStyles(align: PosAlign.center)));
+          if (phone.isNotEmpty) bytes.addAll(generator.text(phone, styles: PosStyles(align: PosAlign.center)));
+          if (tagline.isNotEmpty) bytes.addAll(generator.text(tagline, styles: PosStyles(align: PosAlign.center)));
+          bytes.addAll(generator.hr());
+          for (final line in meta) { bytes.addAll(generator.text(line)); }
+          bytes.addAll(generator.hr());
+          for (final raw in rows) {
+            final row = (raw as List).map((v) => v.toString().trim()).toList();
             final name = row.isNotEmpty ? row[0] : 'Item';
             final qty = row.length > 1 ? row[1] : '0';
             final retail = row.length > 2 ? row[2] : '0';
@@ -317,81 +333,26 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             final tax = row.length > 4 ? row[4] : '0';
             final discount = row.length > 5 ? row[5] : '0%';
             final amount = row.length > 6 ? row[6] : '0';
-            receiptRows.add(pw.Container(
-              width: double.infinity,
-              margin: const pw.EdgeInsets.only(bottom: 5),
-              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.8)),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Text(name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9))),
-                pw.TableHelper.fromTextArray(
-                  headers: ['QTY', 'RETAIL', 'RATE', 'TAX', 'DISC.%', 'AMOUNT'],
-                  data: [[qty, retail, rate, tax, discount, amount]],
-                  border: pw.TableBorder.all(width: 0.7),
-                  headerStyle: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold),
-                  cellStyle: const pw.TextStyle(fontSize: 6),
-                  cellAlignment: pw.Alignment.center,
-                  cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 4),
-                ),
-              ]),
-            ));
+            bytes.addAll(generator.text(name, styles: PosStyles(bold: true)));
+            bytes.addAll(generator.text('QTY: $qty   RATE: $rate'));
+            bytes.addAll(generator.text('RETAIL: $retail   TAX: $tax'));
+            bytes.addAll(generator.text('DISC: $discount   AMOUNT: $amount'));
+            bytes.addAll(generator.hr(ch: '-'));
           }
-          pdf.addPage(pw.MultiPage(
-            pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, 250 * PdfPageFormat.mm, marginAll: 7),
-            margin: const pw.EdgeInsets.all(7),
-            build: (_) => [
-              if (logoBytes.isNotEmpty) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 48, fit: pw.BoxFit.contain)),
-              pw.Center(child: pw.Text(business, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11))),
-              if (address.isNotEmpty) pw.Center(child: pw.Text(address, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
-              if (phone.isNotEmpty) pw.Center(child: pw.Text(phone, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
-              if (tagline.isNotEmpty) pw.Center(child: pw.Text(tagline, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
-              pw.Divider(thickness: 1),
-              pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(5), decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)), child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 8)),
-              ])),
-              pw.SizedBox(height: 5),
-              ...receiptRows,
-              pw.Divider(thickness: 1),
-              pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-                for (final line in totals) pw.Text(line, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-              ])),
-              pw.SizedBox(height: 8),
-              pw.Center(child: pw.Text(footer.join('\n'), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
-              if (tagline.isNotEmpty) pw.SizedBox(height: 3),
-              pw.Center(child: pw.Text('Thank you for shopping with us!', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8))),
-            ],
-          ));
-          final profile = await CapabilityProfile.load();
-          final generator = Generator(PaperSize.mm80, profile);
+          bytes.addAll(generator.hr());
+          for (final line in totals) { bytes.addAll(generator.text(line, styles: PosStyles(bold: true, align: PosAlign.right))); }
+          bytes.addAll(generator.feed(1));
+          for (final line in footer) { bytes.addAll(generator.text(line, styles: PosStyles(align: PosAlign.center))); }
+          bytes.addAll(generator.text('WE BELIEVE IN TRUTH IN BUSINESS', styles: PosStyles(align: PosAlign.center, bold: true)));
+          bytes.addAll(generator.feed(3));
           var ok = true;
-          await for (final page in Printing.raster(await pdf.save(), dpi: 203)) {
-            final rasterImage = page.asImage();
-            final resized = img.copyResize(rasterImage, width: 576);
-            // Trim the blank tail of the fixed-height PDF page before thermal printing.
-            var lastInkRow = -1;
-            scanRows:
-            for (var y = resized.height - 1; y >= 0; y--) {
-              for (var x = 0; x < resized.width; x += 2) {
-                final px = resized.getPixel(x, y);
-                // Transparent PDF background is not printable ink. Ignoring
-                // alpha prevents the fixed-height PDF tail feeding blank paper.
-                if (px.a > 10 && (px.r < 245 || px.g < 245 || px.b < 245)) {
-                  lastInkRow = y;
-                  break scanRows;
-                }
-              }
-            }
-            final cropHeight = (lastInkRow < 0 ? 1 : lastInkRow + 12).clamp(1, resized.height).toInt();
-            final receiptImage = img.copyCrop(resized, x: 0, y: 0, width: resized.width, height: cropHeight);
-            final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(1));
-            for (var offset = 0; offset < pageBytes.length; offset += 512) {
-              final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
-              final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
-              if (!sent) { ok = false; break; }
-              await Future.delayed(const Duration(milliseconds: 35));
-            }
-            if (!ok) break;
+          for (var offset = 0; offset < bytes.length; offset += 256) {
+            final packetEnd = (offset + 256 < bytes.length) ? offset + 256 : bytes.length;
+            final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
+            if (!sent) { ok = false; break; }
+            await Future.delayed(const Duration(milliseconds: 45));
           }
-          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'A4-style bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
+          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
           printerBusy = false;
         }
