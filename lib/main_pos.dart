@@ -271,8 +271,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'printReceipt') {
         final printStartedAt = DateTime.now();
-        if (printerBusy || (_lastThermalPrintStartedAt != null && printStartedAt.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4))) {
+        if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+          return;
+        }
+        if (_lastThermalPrintStartedAt != null && printStartedAt.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4)) {
+          await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Pichli print request ke baad 4 seconds intezar karein, phir dobara print karein.'});
           return;
         }
         printerBusy = true;
