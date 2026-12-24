@@ -268,6 +268,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         }
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'printReceipt') {
+        if (printerBusy) {
+          await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+          return;
+        }
         printerBusy = true;
         try {
           if (!await _ensurePrinterConnected()) {
@@ -359,7 +363,21 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await for (final page in Printing.raster(await pdf.save(), dpi: 203)) {
             final rasterImage = page.asImage();
             final resized = img.copyResize(rasterImage, width: 576);
-            final pageBytes = <int>[]..addAll(generator.image(resized, align: PosAlign.center))..addAll(generator.feed(2));
+            // Trim the blank tail of the fixed-height PDF page before thermal printing.
+            var lastInkRow = resized.height - 1;
+            scanRows:
+            for (var y = resized.height - 1; y >= 0; y--) {
+              for (var x = 0; x < resized.width; x += 2) {
+                final px = resized.getPixel(x, y);
+                if (px.r < 245 || px.g < 245 || px.b < 245) {
+                  lastInkRow = y;
+                  break scanRows;
+                }
+              }
+            }
+            final cropHeight = (lastInkRow + 18).clamp(1, resized.height).toInt();
+            final receiptImage = img.copyCrop(resized, x: 0, y: 0, width: resized.width, height: cropHeight);
+            final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(2));
             for (var offset = 0; offset < pageBytes.length; offset += 512) {
               final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
               final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
