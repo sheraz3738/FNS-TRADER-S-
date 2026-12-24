@@ -1,6 +1,6 @@
 "use strict";
 
-const {runIdempotentOperation} = require("./sync-operations");
+const {validateSyncOperation, SyncOperationError} = require("./sync-operations");
 const {ErpAuthorizationError} = require("./authorization");
 
 function assertAccess({business, member, branch, uid, businessId, branchId, permission}) {
@@ -33,15 +33,15 @@ function assertAccess({business, member, branch, uid, businessId, branchId, perm
 
 /**
  * Execute a tenant-authorized, idempotent mutation.
- * Business, membership and branch are read inside the same Firestore transaction
- * as the operation marker and mutation, preventing a stale preflight authorization.
- * apply(tx, access) must finish every required Firestore read before its first write.
+ * Authorization is rechecked even on duplicate retries, in the same transaction
+ * as the operation marker. apply(tx, access) must finish all Firestore reads
+ * before its first write.
  */
 async function runAuthorizedIdempotentOperation({
   db, businessId, branchId, actorUid, operationId, schemaVersion = 1,
   payload, createdAt, permission, apply
 }) {
-  if (!db || typeof db.doc !== "function") {
+  if (!db || typeof db.doc !== "function" || typeof db.runTransaction !== "function") {
     throw new ErpAuthorizationError("internal", "A Firestore database is required.");
   }
   if (typeof actorUid !== "string" || !actorUid.trim() || actorUid.length > 128 || actorUid.includes("/")) {
@@ -51,8 +51,15 @@ async function runAuthorizedIdempotentOperation({
       typeof branchId !== "string" || !branchId.trim() || branchId.length > 128 || branchId.includes("/")) {
     throw new ErpAuthorizationError("invalid-argument", "Valid businessId and branchId are required.");
   }
-  if (typeof apply !== "function") {
-    throw new ErpAuthorizationError("invalid-argument", "An apply(tx, access) function is required.");
+  if (typeof apply !== "function" || createdAt === undefined) {
+    throw new ErpAuthorizationError("invalid-argument", "createdAt and an apply(tx, access) function are required.");
+  }
+
+  let payloadHash;
+  try {
+    payloadHash = validateSyncOperation({businessId, actorUid, operationId, schemaVersion, payload});
+  } catch (error) {
+    throw error;
   }
 
   const businessRef = db.doc("businesses/" + businessId);
@@ -60,21 +67,32 @@ async function runAuthorizedIdempotentOperation({
   const branchRef = db.doc("businesses/" + businessId + "/branches/" + branchId);
   const operationRef = db.doc("businesses/" + businessId + "/syncEvents/" + operationId);
 
-  return runIdempotentOperation({
-    db, operationRef, businessId, actorUid, operationId, schemaVersion,
-    payload, createdAt,
-    apply: async (tx) => {
-      const [businessSnap, memberSnap, branchSnap] = await Promise.all([
-        tx.get(businessRef), tx.get(memberRef), tx.get(branchRef)
-      ]);
-      const access = assertAccess({
-        business: businessSnap.exists ? businessSnap.data() : null,
-        member: memberSnap.exists ? memberSnap.data() : null,
-        branch: branchSnap.exists ? branchSnap.data() : null,
-        uid: actorUid, businessId, branchId, permission
-      });
-      return apply(tx, access);
+  return db.runTransaction(async (tx) => {
+    const [operationSnap, businessSnap, memberSnap, branchSnap] = await Promise.all([
+      tx.get(operationRef), tx.get(businessRef), tx.get(memberRef), tx.get(branchRef)
+    ]);
+    const access = assertAccess({
+      business: businessSnap.exists ? businessSnap.data() : null,
+      member: memberSnap.exists ? memberSnap.data() : null,
+      branch: branchSnap.exists ? branchSnap.data() : null,
+      uid: actorUid, businessId, branchId, permission
+    });
+
+    if (operationSnap.exists) {
+      const saved = operationSnap.data();
+      if (saved.actorUid !== actorUid || saved.payloadHash !== payloadHash ||
+          saved.businessId !== businessId || saved.schemaVersion !== schemaVersion) {
+        throw new SyncOperationError("already-exists", "This operationId was already used for a different actor or payload.");
+      }
+      return {duplicate: true, result: saved.result};
     }
+
+    const result = await apply(tx, access);
+    tx.create(operationRef, {
+      operationId, businessId, actorUid, schemaVersion, payloadHash,
+      status: "completed", result, createdAt
+    });
+    return {duplicate: false, result};
   });
 }
 
