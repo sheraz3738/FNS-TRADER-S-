@@ -199,9 +199,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const cells=(selector)=>Array.from(root.querySelectorAll(selector)).map(x=>(x.innerText||x.textContent||'').trim());
    const meta=cells('.receipt-meta > div');
    const rows=Array.from(root.querySelectorAll('.receipt-item')).map(table=>{
-    const trs=Array.from(table.querySelectorAll('tbody tr'));
-    const name=(trs[0]?.innerText||'Item').trim();
-    const values=Array.from(trs[2]?.querySelectorAll('td')||[]).map(td=>(td.innerText||td.textContent||'').trim());
+    const trs=Array.from(table.querySelectorAll('tr'));
+    const name=(table.querySelector('.item-name')?.innerText||trs[0]?.innerText||'Item').trim();
+    const valueRow=trs.find(tr=>tr.querySelectorAll('td').length>=6);
+    const values=Array.from(valueRow?.querySelectorAll('td')||[]).map(td=>(td.innerText||td.textContent||'').trim());
     return [name,...values];
    });
    const totals=cells('.receipt-total > *');
@@ -333,11 +334,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             final tax = row.length > 4 ? row[4] : '0';
             final discount = row.length > 5 ? row[5] : '0%';
             final amount = row.length > 6 ? row[6] : '0';
-            bytes.addAll(generator.text(name, styles: PosStyles(bold: true)));
-            bytes.addAll(generator.text('QTY: $qty   RATE: $rate'));
-            bytes.addAll(generator.text('RETAIL: $retail   TAX: $tax'));
-            bytes.addAll(generator.text('DISC: $discount   AMOUNT: $amount'));
-            bytes.addAll(generator.hr(ch: '-'));
+            bytes.addAll(generator.hr(ch: '='));
+            bytes.addAll(generator.text('[$name]', styles: PosStyles(bold: true)));
+            bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: $retail]'));
+            bytes.addAll(generator.text('[RATE: $rate]  [TAX: $tax]'));
+            bytes.addAll(generator.text('[DISC: $discount]  [AMOUNT: $amount]', styles: PosStyles(bold: true)));
+            bytes.addAll(generator.hr(ch: '='));
           }
           bytes.addAll(generator.hr());
           for (final line in totals) { bytes.addAll(generator.text(line, styles: PosStyles(bold: true, align: PosAlign.right))); }
@@ -346,11 +348,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           bytes.addAll(generator.text('WE BELIEVE IN TRUTH IN BUSINESS', styles: PosStyles(align: PosAlign.center, bold: true)));
           bytes.addAll(generator.feed(3));
           var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 256) {
-            final packetEnd = (offset + 256 < bytes.length) ? offset + 256 : bytes.length;
+          for (var offset = 0; offset < bytes.length; offset += 64) {
+            final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
             final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
             if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 45));
+            await Future.delayed(const Duration(milliseconds: 80));
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
