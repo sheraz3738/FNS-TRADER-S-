@@ -66,6 +66,7 @@ class _AdminScreenState extends State<AdminScreen> {
   String? selectedPrinterName;
   bool printerConnecting = false;
   bool thermalPrintBusy = false;
+  DateTime? _lastThermalPrintStartedAt;
 
   @override void dispose() {
     welcomeTimer?.cancel();
@@ -344,8 +345,10 @@ class _AdminScreenState extends State<AdminScreen> {
     String customerPhone = '',
     String customerAddress = '',
   }) async {
-    if (thermalPrintBusy) return false;
+    final now = DateTime.now();
+    if (thermalPrintBusy || (_lastThermalPrintStartedAt != null && now.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4))) return false;
     thermalPrintBusy = true;
+    _lastThermalPrintStartedAt = now;
     try {
       if (!await PrintBluetoothThermal.bluetoothEnabled) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth on karein, phir dobara print karein.')));
@@ -485,20 +488,23 @@ class _AdminScreenState extends State<AdminScreen> {
         final rasterImage = page.asImage();
         final resized = img.copyResize(rasterImage, width: 576);
         // Trim the blank tail of the fixed-height PDF page before thermal printing.
-        var lastInkRow = resized.height - 1;
+        var lastInkRow = -1;
         scanRows:
         for (var y = resized.height - 1; y >= 0; y--) {
           for (var x = 0; x < resized.width; x += 2) {
             final px = resized.getPixel(x, y);
-            if (px.r < 245 || px.g < 245 || px.b < 245) {
+            // Ignore transparent pixels: their RGB channels can be zero and
+            // were previously mistaken for printed black ink, preserving the
+            // entire 250mm blank PDF page as thermal paper feed.
+            if (px.a > 10 && (px.r < 245 || px.g < 245 || px.b < 245)) {
               lastInkRow = y;
               break scanRows;
             }
           }
         }
-        final cropHeight = (lastInkRow + 18).clamp(1, resized.height).toInt();
+        final cropHeight = (lastInkRow < 0 ? 1 : lastInkRow + 12).clamp(1, resized.height).toInt();
         final receiptImage = img.copyCrop(resized, x: 0, y: 0, width: resized.width, height: cropHeight);
-        final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(2));
+        final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(1));
         for (var offset = 0; offset < pageBytes.length; offset += 512) {
           final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
           final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd));
