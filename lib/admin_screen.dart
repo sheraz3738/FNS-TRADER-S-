@@ -443,11 +443,12 @@ class _AdminScreenState extends State<AdminScreen> {
         final retail = (item['retailPrice'] as num?)?.toInt() ?? rate;
         final tax = (item['taxAmount'] as num?)?.toInt() ?? (item['tax'] as num?)?.toInt() ?? 0;
         final discountPercent = rate > 0 ? (itemDiscount * 100 / rate).toStringAsFixed(1) : '0.0';
-        bytes.addAll(generator.text(cleanFNSInvoiceItemName(item['name']), styles: PosStyles(bold: true)));
-        bytes.addAll(generator.text('QTY: $qty   RATE: Rs. $rate'));
-        bytes.addAll(generator.text('RETAIL: Rs. $retail   TAX: Rs. $tax'));
-        bytes.addAll(generator.text('DISC: $discountPercent%   AMOUNT: Rs. $amount'));
-        bytes.addAll(generator.hr(ch: '-'));
+        bytes.addAll(generator.hr(ch: '='));
+        bytes.addAll(generator.text('[${cleanFNSInvoiceItemName(item['name'])}]', styles: PosStyles(bold: true)));
+        bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: Rs. $retail]'));
+        bytes.addAll(generator.text('[RATE: Rs. $rate]  [TAX: Rs. $tax]'));
+        bytes.addAll(generator.text('[DISC: $discountPercent%]  [AMOUNT: Rs. $amount]', styles: PosStyles(bold: true)));
+        bytes.addAll(generator.hr(ch: '='));
       }
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('# OF ITEMS: ${items.length}', styles: PosStyles(align: PosAlign.right)));
@@ -461,12 +462,12 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('WE BELIEVE IN TRUTH IN BUSINESS', styles: PosStyles(align: PosAlign.center, bold: true)));
       bytes.addAll(generator.feed(3));
       var printed = true;
-      for (var offset = 0; offset < bytes.length; offset += 256) {
-        final packetEnd = (offset + 256 < bytes.length) ? offset + 256 : bytes.length;
+      for (var offset = 0; offset < bytes.length; offset += 64) {
+        final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
         final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd))
             .timeout(const Duration(seconds: 12), onTimeout: () => false);
         if (!sent) { printed = false; break; }
-        await Future.delayed(const Duration(milliseconds: 45));
+        await Future.delayed(const Duration(milliseconds: 80));
       }
       if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
       return printed;
