@@ -65,6 +65,7 @@ class _AdminScreenState extends State<AdminScreen> {
   String? selectedPrinterMac;
   String? selectedPrinterName;
   bool printerConnecting = false;
+  bool thermalPrintBusy = false;
 
   @override void dispose() {
     welcomeTimer?.cancel();
@@ -343,6 +344,8 @@ class _AdminScreenState extends State<AdminScreen> {
     String customerPhone = '',
     String customerAddress = '',
   }) async {
+    if (thermalPrintBusy) return false;
+    thermalPrintBusy = true;
     try {
       if (!await PrintBluetoothThermal.bluetoothEnabled) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth on karein, phir dobara print karein.')));
@@ -509,6 +512,8 @@ class _AdminScreenState extends State<AdminScreen> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thermal print error: $e')));
       return false;
+    } finally {
+      thermalPrintBusy = false;
     }
   }
 
