@@ -67,6 +67,16 @@ test("identical retry does not apply a second mutation", async () => {
   assert.equal(applied, 1);
 });
 
+test("revoked permission blocks duplicate-result replay", async () => {
+  const f = fixture();
+  let applied = 0;
+  const apply = async () => ({count: ++applied});
+  await run(f, apply);
+  f.records["businesses/shop-a/members/user-1"].permissions = {};
+  await assert.rejects(run(f, apply), {code: "permission-denied"});
+  assert.equal(applied, 1);
+});
+
 test("manager without explicit permission is denied without writes", async () => {
   const f = fixture("manager", {});
   await assert.rejects(run(f), {code: "permission-denied"});
