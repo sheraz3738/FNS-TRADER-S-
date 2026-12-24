@@ -43,7 +43,7 @@ Use server timestamps for authoritative audit timestamps. Never accept a role, o
 ## Multi-device sync contract
 - Firestore is the future shared source of truth; browser localStorage remains demo/cache only until a tested migration is approved.
 - Every create/update/delete command must carry a stable client-generated `operationId` (UUID) and a `schemaVersion`.
-- Trusted backend handlers must store processed operation IDs and reject/replay duplicate commands safely. `functions/sync-operations.js` provides a transaction helper that hashes canonical JSON payloads, scopes operation markers to the tenant, and returns the original result for an identical retry; reuse with a changed actor or payload is rejected. A retry must not create a second sale, payment, stock movement, refund or cashbook row. The helper is not yet wired into production callable handlers.
+- Trusted backend handlers must first resolve active tenant membership and branch scope using the shared read-only guard in `functions/authorization.js`, then store processed operation IDs and reject/replay duplicate commands safely. `functions/sync-operations.js` provides a transaction helper that hashes canonical JSON payloads, scopes operation markers to the tenant, and returns the original result for an identical retry; reuse with a changed actor or payload is rejected. A retry must not create a second sale, payment, stock movement, refund or cashbook row. The helper is not yet wired into production callable handlers.
 - Stock changes must be ledgered as immutable movements with source document references. Do not sync a calculated stock number as the only record.
 - Use server timestamps and explicit `updatedAt` ordering. Resolve concurrent edits with version checks; never silently overwrite a newer financial transaction.
 - Keep audit events append-only. Corrections should be reversal/adjustment records, not destructive edits to posted transactions.
@@ -69,3 +69,18 @@ Use server timestamps for authoritative audit timestamps. Never accept a role, o
 - Existing POS/Admin Firestore rules are preserved.
 - Trusted provisioning functions exist; member provisioning now validates the target Auth user, rejects disabled accounts and requires at least one valid branch.
 - ERP screens still use browser localStorage. No cloud sync, data migration, or production deployment is enabled.
+
+
+## Trusted handler authorization guard
+- `functions/authorization.js` provides a read-only `authorizeErpBranch` guard for callable handlers.
+- It requires an authenticated UID, active business, active membership, supported business role, and active branch.
+- Owner/admin may access any active branch within their business. Manager/staff must have the requested branch in their membership `branchIds`.
+- The guard is not yet wired into callable sales, purchase, stock or finance handlers; it does not itself write data.
+
+
+## Transactional authorization wrapper
+- `functions/authorized-operations.js` combines tenant/branch authorization with the idempotency marker in one Firestore transaction.
+- Authorization is checked on every request, including duplicate retries, so a member whose access was revoked cannot replay a previously saved result.
+- Owner/admin are allowed across active branches in their business. Manager/staff require both branch assignment and an explicit `permissions[permissionKey] === true` grant.
+- The wrapper is a backend building block only. No callable sales, purchase, stock or finance endpoint is wired to it yet; the ERP browser screens remain localStorage demos.
+- Any future `apply(tx, access)` callback must complete every required Firestore read before its first write. All financial/stock writes and the idempotency marker must remain in this same transaction.
