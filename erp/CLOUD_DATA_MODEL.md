@@ -76,3 +76,11 @@ Use server timestamps for authoritative audit timestamps. Never accept a role, o
 - It requires an authenticated UID, active business, active membership, supported business role, and active branch.
 - Owner/admin may access any active branch within their business. Manager/staff must have the requested branch in their membership `branchIds`.
 - The guard is not yet wired into callable sales, purchase, stock or finance handlers; it does not itself write data.
+
+
+## Transactional authorization wrapper
+- `functions/authorized-operations.js` combines tenant/branch authorization with the idempotency marker in one Firestore transaction.
+- Authorization is checked on every request, including duplicate retries, so a member whose access was revoked cannot replay a previously saved result.
+- Owner/admin are allowed across active branches in their business. Manager/staff require both branch assignment and an explicit `permissions[permissionKey] === true` grant.
+- The wrapper is a backend building block only. No callable sales, purchase, stock or finance endpoint is wired to it yet; the ERP browser screens remain localStorage demos.
+- Any future `apply(tx, access)` callback must complete every required Firestore read before its first write. All financial/stock writes and the idempotency marker must remain in this same transaction.
