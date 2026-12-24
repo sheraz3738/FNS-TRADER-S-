@@ -241,3 +241,5 @@ jobs:
             --title "FNS TRADERS Admin APK build ${RUN_NUMBER}" \
             --notes "Fresh Admin APK build. SHA-256 is recorded in the Actions log." \
             --latest=false
+
+# Rebuild Admin APK with latest direct ESC/POS thermal-print changes.
