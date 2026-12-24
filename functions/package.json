@@ -6,7 +6,7 @@
   },
   "main": "index.js",
   "scripts": {
-    "lint": "node --check index.js && node --check sync-operations.js && node --check test/sync-operations.test.js && node --check authorization.js && node --check test/authorization.test.js",
+    "lint": "node --check index.js && node --check sync-operations.js && node --check test/sync-operations.test.js && node --check authorization.js && node --check test/authorization.test.js && node --check authorized-operations.js && node --check test/authorized-operations.test.js",
     "test": "node --test"
   },
   "dependencies": {
