@@ -41,6 +41,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   String? savedPrinterMac;
   String? savedPrinterName;
   bool printerBusy = false;
+  DateTime? _lastThermalPrintStartedAt;
   Timer? _printerKeepAliveTimer;
   bool _appInForeground = true;
   String? error;
@@ -268,11 +269,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         }
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'printReceipt') {
-        if (printerBusy) {
+        final printStartedAt = DateTime.now();
+        if (printerBusy || (_lastThermalPrintStartedAt != null && printStartedAt.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4))) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
         }
         printerBusy = true;
+        _lastThermalPrintStartedAt = printStartedAt;
         try {
           if (!await _ensurePrinterConnected()) {
             await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
@@ -364,20 +367,22 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             final rasterImage = page.asImage();
             final resized = img.copyResize(rasterImage, width: 576);
             // Trim the blank tail of the fixed-height PDF page before thermal printing.
-            var lastInkRow = resized.height - 1;
+            var lastInkRow = -1;
             scanRows:
             for (var y = resized.height - 1; y >= 0; y--) {
               for (var x = 0; x < resized.width; x += 2) {
                 final px = resized.getPixel(x, y);
-                if (px.r < 245 || px.g < 245 || px.b < 245) {
+                // Transparent PDF background is not printable ink. Ignoring
+                // alpha prevents the fixed-height PDF tail feeding blank paper.
+                if (px.a > 10 && (px.r < 245 || px.g < 245 || px.b < 245)) {
                   lastInkRow = y;
                   break scanRows;
                 }
               }
             }
-            final cropHeight = (lastInkRow + 18).clamp(1, resized.height).toInt();
+            final cropHeight = (lastInkRow < 0 ? 1 : lastInkRow + 12).clamp(1, resized.height).toInt();
             final receiptImage = img.copyCrop(resized, x: 0, y: 0, width: resized.width, height: cropHeight);
-            final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(2));
+            final pageBytes = <int>[]..addAll(generator.image(receiptImage, align: PosAlign.center))..addAll(generator.feed(1));
             for (var offset = 0; offset < pageBytes.length; offset += 512) {
               final packetEnd = (offset + 512 < pageBytes.length) ? offset + 512 : pageBytes.length;
               final sent = await PrintBluetoothThermal.writeBytes(pageBytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
