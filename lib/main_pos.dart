@@ -303,16 +303,17 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           if (logoBytes.isEmpty) {
             try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
           }
-          final business = (data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
-          final address = (data['address'] ?? '').toString();
-          final phone = (data['phone'] ?? '').toString();
-          final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
+          final business = escPosSafe((data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString());
+          final address = escPosSafe((data['address'] ?? '').toString());
+          final phone = escPosSafe((data['phone'] ?? '').toString());
+          String escPosSafe(String value) => value.replaceAll(RegExp('[\\u2010-\\u2015\\u2212]'), '-').replaceAll('\\u00A0', ' ').trim();
+          final meta = (data['meta'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
           final rows = (data['rows'] as List? ?? const []);
           if (rows.isEmpty) {
             await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Bill ke item details nahi milay. Invoice dobara khol kar print karein.'});
             return;
           }
-          final totals = (data['totals'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
+          final totals = (data['totals'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
           final footer = <String>['Please check good and expiry date, no responsibility after delivery. Thanks.'];
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
@@ -332,7 +333,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           for (final line in meta) { bytes.addAll(generator.text(line)); }
           bytes.addAll(generator.hr());
           for (final raw in rows) {
-            final row = (raw as List).map((v) => v.toString().trim()).toList();
+            final row = (raw as List).map((v) => escPosSafe(v.toString())).toList();
             final name = row.isNotEmpty ? row[0] : 'Item';
             final qty = row.length > 1 ? row[1] : '0';
             final retail = row.length > 2 ? row[2] : '0';
