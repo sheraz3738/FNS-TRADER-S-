@@ -272,11 +272,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await Future.delayed(const Duration(milliseconds: 500));
         final testBytes = <int>[0x1B, 0x40, 0x1B, 0x61, 0x01, ...'FNS TRADERS\n'.codeUnits, ...'POS PRINTER TEST\n'.codeUnits, ...'Black Copper M80-LL\n'.codeUnits, 0x1B, 0x61, 0x00, ...'Bluetooth data OK\n\n\n'.codeUnits];
         var ok = true;
-        for (var offset = 0; offset < testBytes.length; offset += 64) {
-          final end = (offset + 64 < testBytes.length) ? offset + 64 : testBytes.length;
+        for (var offset = 0; offset < testBytes.length; offset += 512) {
+          final end = (offset + 512 < testBytes.length) ? offset + 512 : testBytes.length;
           final sent = await PrintBluetoothThermal.writeBytes(testBytes.sublist(offset, end)).timeout(const Duration(seconds: 10), onTimeout: () => false);
           if (!sent) { ok = false; break; }
-          await Future.delayed(const Duration(milliseconds: 80));
+          await Future.delayed(const Duration(milliseconds: 10));
         }
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'captureError') {
@@ -346,11 +346,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           bytes.addAll(generator.feed(2));
           var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 64) {
-            final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
+          for (var offset = 0; offset < bytes.length; offset += 512) {
+            final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
             final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
             if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 80));
+            await Future.delayed(const Duration(milliseconds: 10));
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
