@@ -303,10 +303,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           if (logoBytes.isEmpty) {
             try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
           }
+          String escPosSafe(String value) => value.replaceAll(RegExp('[\\u2010-\\u2015\\u2212]'), '-').replaceAll('\\u00A0', ' ').trim();
           final business = escPosSafe((data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString());
           final address = escPosSafe((data['address'] ?? '').toString());
           final phone = escPosSafe((data['phone'] ?? '').toString());
-          String escPosSafe(String value) => value.replaceAll(RegExp('[\\u2010-\\u2015\\u2212]'), '-').replaceAll('\\u00A0', ' ').trim();
           final meta = (data['meta'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
           final rows = (data['rows'] as List? ?? const []);
           if (rows.isEmpty) {
