@@ -194,26 +194,31 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
  };
  const oldPrintBill=window.printBill;
  window.printBill=function(format){
-  if(format==='thermal'){
-   if(window.__fnsThermalPrintPending) return;
-   window.__fnsThermalPrintPending=true;
-   const root=document.querySelector('#invoiceContent .receipt');
-   if(!root){FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',text:document.getElementById('invoiceContent')?.innerText||''}));return;}
-   const cells=(selector)=>Array.from(root.querySelectorAll(selector)).map(x=>(x.innerText||x.textContent||'').trim());
-   const meta=cells('.receipt-meta > div');
-   const rows=Array.from(root.querySelectorAll('.receipt-item')).map(table=>{
-    const trs=Array.from(table.querySelectorAll('tr'));
-    const name=(table.querySelector('.item-name')?.innerText||trs[0]?.innerText||'Item').trim();
-    const valueRow=trs.find(tr=>tr.querySelectorAll('td').length>=6);
-    const values=Array.from(valueRow?.querySelectorAll('td')||[]).map(td=>(td.innerText||td.textContent||'').trim());
-    return [name,...values];
-   });
-   const totals=cells('.receipt-total > *');
-   const head=root.querySelector('.receipt-head');
-   const logo=head?.querySelector('img')?.src||'';
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',structured:true,business:head?.querySelector('h2')?.innerText||"FNS TRADERS",address:head?.children[2]?.innerText||'',phone:head?.children[3]?.innerText||'',tagline:head?.querySelector('b')?.innerText||'',logo,meta,rows,totals,footer:root.querySelector('.receipt-foot')?.innerText||''}));
-  }
-  else if(oldPrintBill){oldPrintBill(format);}else{window.print();}
+  if(format!=='thermal'){if(oldPrintBill)oldPrintBill(format);else window.print();return;}
+  if(window.__fnsThermalPrintPending)return;
+  window.__fnsThermalPrintPending=true;
+  const root=document.querySelector('#invoiceContent .receipt');
+  if(!root){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
+  const capture=async()=>{
+   if(!window.html2canvas){
+    await new Promise((resolve,reject)=>{
+     const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+     sc.onload=resolve;sc.onerror=()=>reject(new Error('Receipt capture library load nahi hui'));document.head.appendChild(sc);
+     setTimeout(()=>reject(new Error('Receipt capture timeout')),12000);
+    });
+   }
+   const host=document.createElement('div');
+   host.style.cssText='position:fixed;left:-12000px;top:0;width:700px;background:#fff;z-index:-1';
+   const clone=root.cloneNode(true);
+   clone.style.width='700px';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';
+   host.appendChild(clone);document.body.appendChild(host);
+   try{
+    await Promise.all(Array.from(clone.querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
+    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:700,windowWidth:794,scrollX:0,scrollY:0});
+    FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:canvas.toDataURL('image/png').split(',')[1]}));
+   }finally{host.remove();}
+  };
+  capture().catch(e=>{window.__fnsThermalPrintPending=false;FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:e.message}));});
  };
 })();
 """;
