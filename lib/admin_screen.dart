@@ -416,9 +416,6 @@ class _AdminScreenState extends State<AdminScreen> {
       final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
       final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
       final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
-      final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
-      final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
-      final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
       final thermalHeight = (145 + items.length * 40 + (printAddress.length / 28).ceil() * 4).clamp(180, 1400).toDouble();
       final thermalPdf = pw.Document();
       thermalPdf.addPage(pw.Page(
