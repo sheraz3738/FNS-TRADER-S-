@@ -155,6 +155,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       const Duration(seconds: 20), onTimeout: () => false,
     );
     if (connected) {
+      await Future.delayed(const Duration(milliseconds: 500));
       savedPrinterMac = mac;
       savedPrinterName = name ?? 'Bluetooth Printer';
       final prefs = await SharedPreferences.getInstance();
@@ -255,10 +256,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final prefs = await SharedPreferences.getInstance(); await prefs.remove('fns_pos_printer_mac'); await prefs.remove('fns_pos_printer_name');
         await _sendToPage({'connected': false, 'message': 'Printer disconnect ho gaya. Auto reconnect band kar diya gaya.'});
       } else if (action == 'test') {
-        try { await PrintBluetoothThermal.disconnect; } catch (_) {}
         final mac = savedPrinterMac;
         if (mac == null || mac.isEmpty) { await _sendToPage({'connected': false, 'message': 'Saved printer address nahi mila. Find Paired Printer se dobara connect karein.'}); return; }
-        final reconnected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
+        var reconnected = await PrintBluetoothThermal.connectionStatus;
+        if (!reconnected) {
+          reconnected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
+        }
         if (!reconnected) { printerConnected = false; await _sendToPage({'connected': false, 'message': 'Printer ka Bluetooth session dobara connect nahi hua. Printer ko OFF/ON karke reconnect karein.'}); return; }
         printerConnected = true;
         await Future.delayed(const Duration(milliseconds: 500));
