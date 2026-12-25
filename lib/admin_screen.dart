@@ -445,7 +445,6 @@ class _AdminScreenState extends State<AdminScreen> {
               interpolation: img.Interpolation.average);
             bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
           }
-          bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
         }
       }
       bytes.addAll(generator.feed(2));
