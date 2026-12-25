@@ -315,45 +315,48 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           final totals = (data['totals'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
           final footer = <String>['Please check good and expiry date, no responsibility after delivery. Thanks.'];
+          final pdfDoc = pw.Document();
+          final pageHeight = (150 + rows.length * 38 + meta.length * 5 + totals.length * 6).clamp(180, 1200).toDouble();
+          pdfDoc.addPage(pw.Page(
+            pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+            build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+              if (logoBytes.isNotEmpty) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 52, fit: pw.BoxFit.contain)),
+              pw.Center(child: pw.Text(business, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13))),
+              if (address.isNotEmpty) pw.Center(child: pw.Text(address, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+              if (phone.isNotEmpty) pw.Center(child: pw.Text(phone, style: const pw.TextStyle(fontSize: 8))),
+              pw.Divider(),
+              for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 8)),
+              pw.Divider(),
+              for (final raw in rows) ...[
+                pw.Container(
+                  margin: const pw.EdgeInsets.only(bottom: 4),
+                  padding: const pw.EdgeInsets.all(4),
+                  decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+                  child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                    pw.Text(escPosSafe((raw as List).isNotEmpty ? raw[0].toString() : 'Item'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+                    pw.Text('QTY: ${raw.length > 1 ? raw[1] : '0'}    RETAIL: ${raw.length > 2 ? raw[2] : '0'}', style: const pw.TextStyle(fontSize: 7)),
+                    pw.Text('RATE: ${raw.length > 3 ? raw[3] : '0'}    TAX: ${raw.length > 4 ? raw[4] : '0'}', style: const pw.TextStyle(fontSize: 7)),
+                    pw.Text('DISC: ${raw.length > 5 ? raw[5] : '0%'}    AMOUNT: ${raw.length > 6 ? raw[6] : '0'}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                  ]),
+                ),
+              ],
+              pw.Divider(),
+              for (final line in totals) pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text(line, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
+              pw.SizedBox(height: 8),
+              pw.Center(child: pw.Text(footer.join(' '), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
+              pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+            ]),
+          ));
+          final pdfBytes = await pdfDoc.save();
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
           final bytes = <int>[]..addAll(generator.reset());
-          if (logoBytes.isNotEmpty) {
-            final decodedLogo = img.decodeImage(logoBytes);
-            if (decodedLogo != null) {
-              final logo = img.copyResize(decodedLogo, width: 384);
-              bytes.addAll(generator.image(logo, align: PosAlign.center));
-              bytes.addAll(generator.feed(1));
-            }
+          await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
+            final png = await rasterPage.toPng();
+            final decoded = img.decodePng(png);
+            if (decoded != null) bytes.addAll(generator.imageRaster(decoded, align: PosAlign.center));
           }
-          bytes.addAll(generator.text(business, styles: PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
-          if (address.isNotEmpty) bytes.addAll(generator.text(address, styles: PosStyles(align: PosAlign.center)));
-          if (phone.isNotEmpty) bytes.addAll(generator.text(phone, styles: PosStyles(align: PosAlign.center)));
-          bytes.addAll(generator.hr());
-          for (final line in meta) { bytes.addAll(generator.text(line)); }
-          bytes.addAll(generator.hr());
-          for (final raw in rows) {
-            final row = (raw as List).map((v) => escPosSafe(v.toString())).toList();
-            final name = row.isNotEmpty ? row[0] : 'Item';
-            final qty = row.length > 1 ? row[1] : '0';
-            final retail = row.length > 2 ? row[2] : '0';
-            final rate = row.length > 3 ? row[3] : '0';
-            final tax = row.length > 4 ? row[4] : '0';
-            final discount = row.length > 5 ? row[5] : '0%';
-            final amount = row.length > 6 ? row[6] : '0';
-            bytes.addAll(generator.hr(ch: '='));
-            bytes.addAll(generator.text('[$name]', styles: PosStyles(bold: true)));
-            bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: $retail]'));
-            bytes.addAll(generator.text('[RATE: $rate]  [TAX: $tax]'));
-            bytes.addAll(generator.text('[DISC: $discount]  [AMOUNT: $amount]', styles: PosStyles(bold: true)));
-            bytes.addAll(generator.hr(ch: '='));
-          }
-          bytes.addAll(generator.hr());
-          for (final line in totals) { bytes.addAll(generator.text(line, styles: PosStyles(bold: true, align: PosAlign.right))); }
-          bytes.addAll(generator.feed(1));
-          for (final line in footer) { bytes.addAll(generator.text(line, styles: PosStyles(align: PosAlign.center))); }
-          bytes.addAll(generator.text('WE BELIEVE IN TRUTH IN BUSINESS', styles: PosStyles(align: PosAlign.center, bold: true)));
-          bytes.addAll(generator.feed(3));
+          bytes.addAll(generator.feed(2));
           var ok = true;
           for (var offset = 0; offset < bytes.length; offset += 64) {
             final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
