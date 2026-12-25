@@ -306,14 +306,19 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           // Wrap the captured A4-width receipt in a PDF, then rasterize that same content for ESC/POS.
           final pdfDoc = pw.Document();
           final a4Width = PdfPageFormat.a4.width;
-          final imageHeight = a4Width * receiptImage.height / receiptImage.width;
-          final pageHeight = imageHeight > PdfPageFormat.a4.height ? imageHeight : PdfPageFormat.a4.height;
+          final contentWidth = a4Width - (24 * PdfPageFormat.mm);
+          final imageHeight = contentWidth * receiptImage.height / receiptImage.width;
+          final requiredPageHeight = imageHeight + (24 * PdfPageFormat.mm);
+          final pageHeight = requiredPageHeight > PdfPageFormat.a4.height ? requiredPageHeight : PdfPageFormat.a4.height;
           pdfDoc.addPage(pw.Page(
             pageFormat: PdfPageFormat(a4Width, pageHeight, marginAll: 0),
             margin: pw.EdgeInsets.zero,
-            build: (_) => pw.Align(
-              alignment: pw.Alignment.topCenter,
-              child: pw.Image(pw.MemoryImage(receiptImageBytes), width: a4Width, height: imageHeight, fit: pw.BoxFit.fill),
+            build: (_) => pw.Padding(
+              padding: pw.EdgeInsets.only(top: 12 * PdfPageFormat.mm),
+              child: pw.Align(
+                alignment: pw.Alignment.topCenter,
+                child: pw.Image(pw.MemoryImage(receiptImageBytes), width: contentWidth, height: imageHeight, fit: pw.BoxFit.fill),
+              ),
             ),
           ));
           final pdfBytes = await pdfDoc.save();
