@@ -425,12 +425,12 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       bytes.addAll(generator.feed(2));
       var printed = true;
-      for (var offset = 0; offset < bytes.length; offset += 64) {
-        final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
+      for (var offset = 0; offset < bytes.length; offset += 512) {
+        final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
         final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd))
             .timeout(const Duration(seconds: 12), onTimeout: () => false);
         if (!sent) { printed = false; break; }
-        await Future.delayed(const Duration(milliseconds: 80));
+        await Future.delayed(const Duration(milliseconds: 10));
       }
       if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
       return printed;
