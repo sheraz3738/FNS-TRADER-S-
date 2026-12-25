@@ -408,18 +408,43 @@ class _AdminScreenState extends State<AdminScreen> {
         final png = await rasterPage.toPng();
         final decoded = img.decodePng(png);
         if (decoded != null) {
-          var lastInkRow = decoded.height - 1;
-          for (var y = decoded.height - 1; y >= 0; y--) {
-            var hasInk = false;
-            for (var x = 0; x < decoded.width; x += 4) {
+          // Find the actual printed area on the A4 raster and remove all surrounding paper.
+          var minX = decoded.width;
+          var minY = decoded.height;
+          var maxX = -1;
+          var maxY = -1;
+          for (var y = 0; y < decoded.height; y += 2) {
+            for (var x = 0; x < decoded.width; x += 2) {
               final px = decoded.getPixel(x, y);
-              if (px.r < 245 || px.g < 245 || px.b < 245) { hasInk = true; break; }
+              if (px.r < 235 || px.g < 235 || px.b < 235) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
             }
-            if (hasInk) { lastInkRow = y; break; }
           }
-          final cropHeight = (lastInkRow + 12).clamp(1, decoded.height).toInt();
-          final cropped = img.copyCrop(decoded, x: 0, y: 0, width: decoded.width, height: cropHeight);
-          final thermalImage = img.copyResize(cropped, width: 576);
+          if (maxX >= minX && maxY >= minY) {
+            const edge = 10;
+            minX = (minX - edge).clamp(0, decoded.width - 1).toInt();
+            minY = (minY - edge).clamp(0, decoded.height - 1).toInt();
+            maxX = (maxX + edge).clamp(0, decoded.width - 1).toInt();
+            maxY = (maxY + edge).clamp(0, decoded.height - 1).toInt();
+            final cropped = img.copyCrop(decoded, x: minX, y: minY,
+              width: maxX - minX + 1, height: maxY - minY + 1);
+            // Strengthen anti-aliased grey PDF text before monochrome thermal printing.
+            for (var y = 0; y < cropped.height; y++) {
+              for (var x = 0; x < cropped.width; x++) {
+                final px = cropped.getPixel(x, y);
+                final luminance = (px.r * 299 + px.g * 587 + px.b * 114) ~/ 1000;
+                final v = luminance < 220 ? 0 : 255;
+                cropped.setPixelRgb(x, y, v, v, v);
+              }
+            }
+            final thermalImage = img.copyResize(cropped, width: 576,
+              interpolation: img.Interpolation.average);
+            bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+          }
           bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
         }
       }
