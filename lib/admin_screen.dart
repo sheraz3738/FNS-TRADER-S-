@@ -852,6 +852,52 @@ class _AdminScreenState extends State<AdminScreen> {
     final customerPhone = (customerData['contact'] ?? order['customerPhone'] ?? '').toString();
     final customerAddress = (customerData['address'] ?? order['customerAddress'] ?? '').toString();
     final orderNo = formatFNSOrderNumber(order['orderNo'] ?? orderId);
+    Uint8List? orderLogoBytes;
+    try { orderLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+    final orderPdf = pw.Document();
+    orderPdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      build: (_) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (orderLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(orderLogoBytes), height: 75, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text((settings['businessName'] ?? 'FNS TRADERS').toString(), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
+          pw.Center(child: pw.Text((settings['address'] ?? 'Plot No. A-46, Sector 8/A, Bilal Colony, K.I.A Karachi').toString())),
+          pw.Center(child: pw.Text('Phone: ${settings['phone'] ?? '0334-3738405'}')),
+          pw.Divider(),
+          pw.Text('ORDER BILL', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+          pw.Text('Order No: $orderNo'),
+          pw.Text('Date: ${orderDate.toString().substring(0, 16)}'),
+          pw.Text('Customer / Shop: $shopName'),
+          pw.Text('Mobile: $customerPhone'),
+          pw.Text('Address: $customerAddress'),
+          pw.SizedBox(height: 12),
+          pw.TableHelper.fromTextArray(
+            headers: ['Product', 'Qty', 'Rate', 'Discount', 'Amount'],
+            data: [for (final item in items) [
+              '(${cleanFNSInvoiceItemName(item['name'])})',
+              '(${item['qty']})',
+              '(Rs. ${item['price']})',
+              '(Rs. ${item['itemDiscount']})',
+              '(Rs. ${item['amount']})',
+            ]],
+          ),
+          pw.SizedBox(height: 12),
+          pw.Align(alignment: pw.Alignment.centerRight, child: pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: pw.BoxDecoration(border: pw.Border.all(width: 1), borderRadius: pw.BorderRadius.circular(5)),
+            child: pw.Text('GRAND TOTAL: Rs. $total', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+          )),
+          pw.SizedBox(height: 24),
+          pw.Center(child: pw.Text('Please check goods & expiry date.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 9))),
+          pw.Center(child: pw.Text('No responsibility after delivery.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 9))),
+          pw.SizedBox(height: 5),
+          pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Text('Thank you for your order!', textAlign: pw.TextAlign.center)),
+        ],
+      ),
+    ));
+    final orderPdfBytes = await orderPdf.save();
     final ok = await _printThermalDirect(
       businessName: (settings['businessName'] ?? 'FNS TRADERS').toString(),
       legalName: (settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
@@ -869,6 +915,7 @@ class _AdminScreenState extends State<AdminScreen> {
       customerName: shopName,
       customerPhone: customerPhone,
       customerAddress: customerAddress,
+      pdfBytes: orderPdfBytes,
     );
     if (mounted && ok) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Customer order ka thermal bill print ho gaya.')));
   }
