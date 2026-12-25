@@ -416,54 +416,63 @@ class _AdminScreenState extends State<AdminScreen> {
       final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
       final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
       final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
+      final printCustomer = customerName.isNotEmpty ? customerName : customer.text.trim();
+      final printPhone = customerPhone.isNotEmpty ? customerPhone : phone.text.trim();
+      final printAddress = customerAddress.isNotEmpty ? customerAddress : address.text.trim();
+      final thermalHeight = (145 + items.length * 40 + (printAddress.length / 28).ceil() * 4).clamp(180, 1400).toDouble();
+      final thermalPdf = pw.Document();
+      thermalPdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, thermalHeight * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          if (logoBytes.isNotEmpty) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 52, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13))),
+          if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+          if (businessPhone.trim().isNotEmpty) pw.Center(child: pw.Text(businessPhone, style: const pw.TextStyle(fontSize: 8))),
+          pw.Divider(),
+          pw.Text('Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}', style: const pw.TextStyle(fontSize: 8)),
+          if (printPhone.isNotEmpty) pw.Text('Mobile: $printPhone', style: const pw.TextStyle(fontSize: 8)),
+          pw.Text('Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 8)),
+          pw.Text('Bill Number: $invoiceNo', style: const pw.TextStyle(fontSize: 8)),
+          pw.Text('Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 8)),
+          if (printAddress.isNotEmpty) pw.Text('Address: $printAddress', style: const pw.TextStyle(fontSize: 8)),
+          pw.Divider(),
+          for (final item in items) ...[
+            pw.Container(
+              margin: const pw.EdgeInsets.only(bottom: 4),
+              padding: const pw.EdgeInsets.all(4),
+              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
+                pw.Text('QTY: ${item['qty'] ?? 0}    RETAIL: Rs ${item['retailPrice'] ?? item['price'] ?? 0}', style: const pw.TextStyle(fontSize: 7)),
+                pw.Text('RATE: Rs ${item['price'] ?? 0}    TAX: Rs ${item['taxAmount'] ?? item['tax'] ?? 0}', style: const pw.TextStyle(fontSize: 7)),
+                pw.Text('DISC: ${(item['price'] is num && (item['price'] as num) > 0) ? (((item['itemDiscount'] ?? 0) as num) * 100 / (item['price'] as num)).toStringAsFixed(1) : '0.0'}%    AMOUNT: Rs ${item['amount'] ?? 0}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+              ]),
+            ),
+          ],
+          pw.Divider(),
+          pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('TOTAL: Rs. $billSubtotal', style: const pw.TextStyle(fontSize: 8)),
+            if (billDiscount > 0) pw.Text('DISCOUNT: Rs. $billDiscount', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('TOTAL BALANCE: Rs. $total', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('CASH RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('NET BALANCE: Rs. ${total - paid}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+          ])),
+          pw.SizedBox(height: 8),
+          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
+          pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+        ]),
+      ));
+      final pdfBytes = await thermalPdf.save();
       final profile = await CapabilityProfile.load();
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      if (logoBytes.isNotEmpty) {
-        final decodedLogo = img.decodeImage(logoBytes);
-        if (decodedLogo != null) {
-          final logo = img.copyResize(decodedLogo, width: 384);
-          bytes.addAll(generator.image(logo, align: PosAlign.center));
-          bytes.addAll(generator.feed(1));
-        }
+      await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
+        final png = await rasterPage.toPng();
+        final decoded = img.decodePng(png);
+        if (decoded != null) bytes.addAll(generator.imageRaster(decoded, align: PosAlign.center));
       }
-      bytes.addAll(generator.text(businessName, styles: PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
-      if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
-      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text(businessPhone, styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}'));
-      if (printPhone.isNotEmpty) bytes.addAll(generator.text('Mobile: $printPhone'));
-      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
-      bytes.addAll(generator.text('Bill Number: $invoiceNo'));
-      bytes.addAll(generator.text('Time: ${date.toString().substring(11, 16)}'));
-      if (printAddress.isNotEmpty) bytes.addAll(generator.text('Address: $printAddress'));
-      bytes.addAll(generator.hr());
-      for (final item in items) {
-        final qty = (item['qty'] as num?)?.toInt() ?? 0;
-        final rate = (item['price'] as num?)?.toInt() ?? 0;
-        final itemDiscount = (item['itemDiscount'] as num?)?.toInt() ?? 0;
-        final amount = (item['amount'] as num?)?.toInt() ?? ((rate - itemDiscount) * qty);
-        final retail = (item['retailPrice'] as num?)?.toInt() ?? rate;
-        final tax = (item['taxAmount'] as num?)?.toInt() ?? (item['tax'] as num?)?.toInt() ?? 0;
-        final discountPercent = rate > 0 ? (itemDiscount * 100 / rate).toStringAsFixed(1) : '0.0';
-        bytes.addAll(generator.hr(ch: '='));
-        bytes.addAll(generator.text('[${cleanFNSInvoiceItemName(item['name'])}]', styles: PosStyles(bold: true)));
-        bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: Rs $retail]'));
-        bytes.addAll(generator.text('[RATE: Rs $rate]  [TAX: Rs $tax]'));
-        bytes.addAll(generator.text('[DISC: $discountPercent%]  [AMOUNT: Rs $amount]', styles: PosStyles(bold: true)));
-        bytes.addAll(generator.hr(ch: '='));
-      }
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('# OF ITEMS: ${items.length}', styles: PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('TOTAL: Rs. $billSubtotal', styles: PosStyles(align: PosAlign.right)));
-      if (billDiscount > 0) bytes.addAll(generator.text('DISCOUNT: Rs. $billDiscount', styles: PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('TOTAL BALANCE: Rs. $total', styles: PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('CASH RECEIVED: Rs. $paid', styles: PosStyles(align: PosAlign.right)));
-      bytes.addAll(generator.text('NET BALANCE: Rs. ${total - paid}', styles: PosStyles(align: PosAlign.right, bold: true, height: PosTextSize.size2)));
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text('Please check good and expiry date, no responsibility after delivery. Thanks.', styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.text('WE BELIEVE IN TRUTH IN BUSINESS', styles: PosStyles(align: PosAlign.center, bold: true)));
-      bytes.addAll(generator.feed(3));
+      bytes.addAll(generator.feed(2));
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 64) {
         final packetEnd = (offset + 64 < bytes.length) ? offset + 64 : bytes.length;
