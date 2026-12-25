@@ -306,7 +306,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final business = (data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
           final address = (data['address'] ?? '').toString();
           final phone = (data['phone'] ?? '').toString();
-          final tagline = (data['tagline'] ?? '').toString();
           final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
           final rows = (data['rows'] as List? ?? const []);
           if (rows.isEmpty) {
@@ -329,7 +328,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           bytes.addAll(generator.text(business, styles: PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
           if (address.isNotEmpty) bytes.addAll(generator.text(address, styles: PosStyles(align: PosAlign.center)));
           if (phone.isNotEmpty) bytes.addAll(generator.text(phone, styles: PosStyles(align: PosAlign.center)));
-          if (tagline.isNotEmpty) bytes.addAll(generator.text(tagline, styles: PosStyles(align: PosAlign.center)));
           bytes.addAll(generator.hr());
           for (final line in meta) { bytes.addAll(generator.text(line)); }
           bytes.addAll(generator.hr());
