@@ -66,7 +66,6 @@ class _AdminScreenState extends State<AdminScreen> {
   String? selectedPrinterName;
   bool printerConnecting = false;
   bool thermalPrintBusy = false;
-  DateTime? _lastThermalPrintStartedAt;
 
   @override void dispose() {
     welcomeTimer?.cancel();
@@ -345,10 +344,8 @@ class _AdminScreenState extends State<AdminScreen> {
     String customerPhone = '',
     String customerAddress = '',
   }) async {
-    final now = DateTime.now();
-    if (thermalPrintBusy || (_lastThermalPrintStartedAt != null && now.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4))) return false;
+    if (thermalPrintBusy) return false;
     thermalPrintBusy = true;
-    _lastThermalPrintStartedAt = now;
     try {
       if (!await PrintBluetoothThermal.bluetoothEnabled) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth on karein, phir dobara print karein.')));
@@ -427,13 +424,14 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       bytes.addAll(generator.text(businessName, styles: PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2)));
       if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
-      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text('Phone: $businessPhone', styles: PosStyles(align: PosAlign.center)));
+      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text(businessPhone, styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.hr());
+      bytes.addAll(generator.text('Customer Name: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}'));
+      if (printPhone.isNotEmpty) bytes.addAll(generator.text('Mobile: $printPhone'));
+      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
       bytes.addAll(generator.text('Bill Number: $invoiceNo'));
-      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}    Time: ${date.toString().substring(11, 16)}'));
-      bytes.addAll(generator.text('Customer: ${printCustomer.isEmpty ? 'Walk-in' : printCustomer}'));
+      bytes.addAll(generator.text('Time: ${date.toString().substring(11, 16)}'));
       if (printAddress.isNotEmpty) bytes.addAll(generator.text('Address: $printAddress'));
-      if (printPhone.isNotEmpty) bytes.addAll(generator.text('Phone: $printPhone'));
       bytes.addAll(generator.hr());
       for (final item in items) {
         final qty = (item['qty'] as num?)?.toInt() ?? 0;
@@ -445,9 +443,9 @@ class _AdminScreenState extends State<AdminScreen> {
         final discountPercent = rate > 0 ? (itemDiscount * 100 / rate).toStringAsFixed(1) : '0.0';
         bytes.addAll(generator.hr(ch: '='));
         bytes.addAll(generator.text('[${cleanFNSInvoiceItemName(item['name'])}]', styles: PosStyles(bold: true)));
-        bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: Rs. $retail]'));
-        bytes.addAll(generator.text('[RATE: Rs. $rate]  [TAX: Rs. $tax]'));
-        bytes.addAll(generator.text('[DISC: $discountPercent%]  [AMOUNT: Rs. $amount]', styles: PosStyles(bold: true)));
+        bytes.addAll(generator.text('[QTY: $qty]  [RETAIL: Rs $retail]'));
+        bytes.addAll(generator.text('[RATE: Rs $rate]  [TAX: Rs $tax]'));
+        bytes.addAll(generator.text('[DISC: $discountPercent%]  [AMOUNT: Rs $amount]', styles: PosStyles(bold: true)));
         bytes.addAll(generator.hr(ch: '='));
       }
       bytes.addAll(generator.hr());
