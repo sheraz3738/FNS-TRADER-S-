@@ -272,7 +272,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         }
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'printReceipt') {
-        final printStartedAt = DateTime.now();
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
@@ -312,7 +311,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             return;
           }
           final totals = (data['totals'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
-          final footer = (data['footer'] ?? '').toString().split('\n').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+          final footer = <String>['Please check good and expiry date, no responsibility after delivery. Thanks.'];
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
           final bytes = <int>[]..addAll(generator.reset());
