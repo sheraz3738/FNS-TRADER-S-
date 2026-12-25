@@ -41,7 +41,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   String? savedPrinterMac;
   String? savedPrinterName;
   bool printerBusy = false;
-  DateTime? _lastThermalPrintStartedAt;
   Timer? _printerKeepAliveTimer;
   bool _appInForeground = true;
   String? error;
@@ -185,6 +184,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   devices.forEach(function(d){const b=document.createElement('button');b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
  };
  window.fnsPrinterResult=function(r){
+  if(r.busy!==true) window.__fnsThermalPrintPending=false;
   const status=document.getElementById('fnsPrinterStatus'); if(status)status.textContent=r.message||'';
   const test=document.getElementById('fnsTestPrinter'),disc=document.getElementById('fnsDisconnectPrinter');
   if(test)test.disabled=!r.connected;if(disc)disc.disabled=!r.connected;
@@ -194,6 +194,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
  const oldPrintBill=window.printBill;
  window.printBill=function(format){
   if(format==='thermal'){
+   if(window.__fnsThermalPrintPending) return;
+   window.__fnsThermalPrintPending=true;
    const root=document.querySelector('#invoiceContent .receipt');
    if(!root){FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',text:document.getElementById('invoiceContent')?.innerText||''}));return;}
    const cells=(selector)=>Array.from(root.querySelectorAll(selector)).map(x=>(x.innerText||x.textContent||'').trim());
@@ -275,12 +277,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
         }
-        if (_lastThermalPrintStartedAt != null && printStartedAt.difference(_lastThermalPrintStartedAt!) < const Duration(seconds: 4)) {
-          await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Pichli print request ke baad 4 seconds intezar karein, phir dobara print karein.'});
-          return;
-        }
         printerBusy = true;
-        _lastThermalPrintStartedAt = printStartedAt;
         try {
           if (!await _ensurePrinterConnected()) {
             await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
@@ -296,7 +293,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                 logoBytes = base64Decode(logoUri.substring(comma + 1));
               } else {
                 final resolved = logoUri.startsWith('http') ? Uri.parse(logoUri) : Uri.parse(posUrl).resolve(logoUri);
-                logoBytes = (await NetworkAssetBundle(resolved).load('')).buffer.asUint8List();
+                final loadedLogo = await NetworkAssetBundle(resolved).load('').timeout(const Duration(seconds: 4));
+                logoBytes = loadedLogo.buffer.asUint8List();
               }
             } catch (_) {}
           }
@@ -309,9 +307,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final tagline = (data['tagline'] ?? '').toString();
           final meta = (data['meta'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
           final rows = (data['rows'] as List? ?? const []);
+          if (rows.isEmpty) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Bill ke item details nahi milay. Invoice dobara khol kar print karein.'});
+            return;
+          }
           final totals = (data['totals'] as List? ?? const []).map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
           final footer = (data['footer'] ?? '').toString().split('\n').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
-          final profile = await CapabilityProfile.load();
+          final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
           final bytes = <int>[]..addAll(generator.reset());
           if (logoBytes.isNotEmpty) {
