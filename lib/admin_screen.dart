@@ -127,8 +127,10 @@ class _AdminScreenState extends State<AdminScreen> {
         ));
       }
       if (selected == null) return;
-      try { await PrintBluetoothThermal.disconnect; } catch (_) {}
-      final ok = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress).timeout(const Duration(seconds: 25), onTimeout: () => false);
+      var ok = await PrintBluetoothThermal.connectionStatus;
+      if (!ok) {
+        ok = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress).timeout(const Duration(seconds: 25), onTimeout: () => false);
+      }
       if (!ok) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" connect nahi hua. Android Bluetooth Settings mein is device ko Forget karke dobara Pair karein.'))); return; }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', selected.macAdress);
@@ -381,9 +383,11 @@ class _AdminScreenState extends State<AdminScreen> {
         );
       }
       if (selected == null) return false;
-      try { await PrintBluetoothThermal.disconnect; } catch (_) {}
-      final connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress)
-          .timeout(const Duration(seconds: 25), onTimeout: () => false);
+      var connected = await PrintBluetoothThermal.connectionStatus;
+      if (!connected) {
+        connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress)
+            .timeout(const Duration(seconds: 25), onTimeout: () => false);
+      }
       if (!connected) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" connect nahi hua. Android Bluetooth Settings mein Forget karke dobara Pair karein.')));
         return false;
@@ -391,6 +395,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', selected.macAdress);
       await prefs.setString('fns_pos_printer_name', selected.name);
+      await Future.delayed(const Duration(milliseconds: 500));
       selectedPrinterMac = selected.macAdress;
       selectedPrinterName = selected.name;
 
