@@ -279,6 +279,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await Future.delayed(const Duration(milliseconds: 80));
         }
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
+      } else if (action == 'captureError') {
+        await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt capture nahi hui: ' + (data['message'] ?? 'Unknown error').toString()});
       } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
@@ -290,67 +292,29 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
             return;
           }
-          Uint8List logoBytes = Uint8List(0);
-          final logoUri = (data['logo'] ?? '').toString();
-          if (logoUri.isNotEmpty) {
-            try {
-              if (logoUri.startsWith('data:image/')) {
-                final comma = logoUri.indexOf(',');
-                if (comma < 0) throw const FormatException('Invalid logo data URI');
-                logoBytes = base64Decode(logoUri.substring(comma + 1));
-              } else {
-                final resolved = logoUri.startsWith('http') ? Uri.parse(logoUri) : Uri.parse(posUrl).resolve(logoUri);
-                final loadedLogo = await NetworkAssetBundle(resolved).load('').timeout(const Duration(seconds: 4));
-                logoBytes = loadedLogo.buffer.asUint8List();
-              }
-            } catch (_) {}
-          }
-          if (logoBytes.isEmpty) {
-            try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
-          }
-          String escPosSafe(String value) => value.replaceAll(RegExp('[\\u2010-\\u2015\\u2212]'), '-').replaceAll('\\u00A0', ' ').trim();
-          final business = escPosSafe((data['business'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString());
-          final address = escPosSafe((data['address'] ?? '').toString());
-          final phone = escPosSafe((data['phone'] ?? '').toString());
-          final meta = (data['meta'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
-          final rows = (data['rows'] as List? ?? const []);
-          if (rows.isEmpty) {
-            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Bill ke item details nahi milay. Invoice dobara khol kar print karein.'});
+          final imageData = (data['imageData'] ?? '').toString();
+          if (imageData.isEmpty) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image data nahi mila.'});
             return;
           }
-          final totals = (data['totals'] as List? ?? const []).map((v) => escPosSafe(v.toString())).where((v) => v.isNotEmpty).toList();
-          final footer = <String>['Please check good and expiry date, no responsibility after delivery. Thanks.'];
+          final receiptImageBytes = base64Decode(imageData);
+          final receiptImage = img.decodeImage(receiptImageBytes);
+          if (receiptImage == null) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image decode nahi hui.'});
+            return;
+          }
+          // Wrap the captured A4-width receipt in a PDF, then rasterize that same content for ESC/POS.
           final pdfDoc = pw.Document();
-          final pageHeight = (150 + rows.length * 38 + meta.length * 5 + totals.length * 6).clamp(180, 1200).toDouble();
+          final a4Width = PdfPageFormat.a4.width;
+          final imageHeight = a4Width * receiptImage.height / receiptImage.width;
+          final pageHeight = imageHeight > PdfPageFormat.a4.height ? imageHeight : PdfPageFormat.a4.height;
           pdfDoc.addPage(pw.Page(
-            pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
-            build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              if (logoBytes.isNotEmpty) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 52, fit: pw.BoxFit.contain)),
-              pw.Center(child: pw.Text(business, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13))),
-              if (address.isNotEmpty) pw.Center(child: pw.Text(address, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
-              if (phone.isNotEmpty) pw.Center(child: pw.Text(phone, style: const pw.TextStyle(fontSize: 8))),
-              pw.Divider(),
-              for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 8)),
-              pw.Divider(),
-              for (final raw in rows) ...[
-                pw.Container(
-                  margin: const pw.EdgeInsets.only(bottom: 4),
-                  padding: const pw.EdgeInsets.all(4),
-                  decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
-                  child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                    pw.Text(escPosSafe((raw as List).isNotEmpty ? raw[0].toString() : 'Item'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9)),
-                    pw.Text('QTY: ${raw.length > 1 ? raw[1] : '0'}    RETAIL: ${raw.length > 2 ? raw[2] : '0'}', style: const pw.TextStyle(fontSize: 7)),
-                    pw.Text('RATE: ${raw.length > 3 ? raw[3] : '0'}    TAX: ${raw.length > 4 ? raw[4] : '0'}', style: const pw.TextStyle(fontSize: 7)),
-                    pw.Text('DISC: ${raw.length > 5 ? raw[5] : '0%'}    AMOUNT: ${raw.length > 6 ? raw[6] : '0'}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
-                  ]),
-                ),
-              ],
-              pw.Divider(),
-              for (final line in totals) pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text(line, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
-              pw.SizedBox(height: 8),
-              pw.Center(child: pw.Text(footer.join(' '), textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
-              pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
-            ]),
+            pageFormat: PdfPageFormat(a4Width, pageHeight, marginAll: 0),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Align(
+              alignment: pw.Alignment.topCenter,
+              child: pw.Image(pw.MemoryImage(receiptImageBytes), width: a4Width, height: imageHeight, fit: pw.BoxFit.fill),
+            ),
           ));
           final pdfBytes = await pdfDoc.save();
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
@@ -359,7 +323,21 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
             final png = await rasterPage.toPng();
             final decoded = img.decodePng(png);
-            if (decoded != null) bytes.addAll(generator.image(decoded, align: PosAlign.center));
+            if (decoded != null) {
+              var lastInkRow = decoded.height - 1;
+              for (var y = decoded.height - 1; y >= 0; y--) {
+                var hasInk = false;
+                for (var x = 0; x < decoded.width; x += 4) {
+                  final pixel = decoded.getPixel(x, y);
+                  if (pixel.r < 245 || pixel.g < 245 || pixel.b < 245) { hasInk = true; break; }
+                }
+                if (hasInk) { lastInkRow = y; break; }
+              }
+              final cropHeight = (lastInkRow + 12).clamp(1, decoded.height);
+              final cropped = img.copyCrop(decoded, x: 0, y: 0, width: decoded.width, height: cropHeight);
+              final thermalImage = img.copyResize(cropped, width: 576);
+              bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+            }
           }
           bytes.addAll(generator.feed(2));
           var ok = true;
