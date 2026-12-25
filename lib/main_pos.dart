@@ -333,7 +333,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                 }
                 if (hasInk) { lastInkRow = y; break; }
               }
-              final cropHeight = (lastInkRow + 12).clamp(1, decoded.height);
+              final cropHeight = (lastInkRow + 12).clamp(1, decoded.height).toInt();
               final cropped = img.copyCrop(decoded, x: 0, y: 0, width: decoded.width, height: cropHeight);
               final thermalImage = img.copyResize(cropped, width: 576);
               bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
