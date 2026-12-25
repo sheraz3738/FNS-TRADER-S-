@@ -329,19 +329,43 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             final png = await rasterPage.toPng();
             final decoded = img.decodePng(png);
             if (decoded != null) {
-              var lastInkRow = decoded.height - 1;
-              for (var y = decoded.height - 1; y >= 0; y--) {
-                var hasInk = false;
-                for (var x = 0; x < decoded.width; x += 4) {
+              // Crop to the actual printed content, not the full A4 sheet.
+              var minX = decoded.width;
+              var minY = decoded.height;
+              var maxX = -1;
+              var maxY = -1;
+              for (var y = 0; y < decoded.height; y += 2) {
+                for (var x = 0; x < decoded.width; x += 2) {
                   final pixel = decoded.getPixel(x, y);
-                  if (pixel.r < 245 || pixel.g < 245 || pixel.b < 245) { hasInk = true; break; }
+                  if (pixel.r < 235 || pixel.g < 235 || pixel.b < 235) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                  }
                 }
-                if (hasInk) { lastInkRow = y; break; }
               }
-              final cropHeight = (lastInkRow + 12).clamp(1, decoded.height).toInt();
-              final cropped = img.copyCrop(decoded, x: 0, y: 0, width: decoded.width, height: cropHeight);
-              final thermalImage = img.copyResize(cropped, width: 576);
-              bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+              if (maxX >= minX && maxY >= minY) {
+                const edge = 10;
+                minX = (minX - edge).clamp(0, decoded.width - 1).toInt();
+                minY = (minY - edge).clamp(0, decoded.height - 1).toInt();
+                maxX = (maxX + edge).clamp(0, decoded.width - 1).toInt();
+                maxY = (maxY + edge).clamp(0, decoded.height - 1).toInt();
+                final cropped = img.copyCrop(decoded, x: minX, y: minY,
+                  width: maxX - minX + 1, height: maxY - minY + 1);
+                // Darken anti-aliased PDF text for thermal paper.
+                for (var y = 0; y < cropped.height; y++) {
+                  for (var x = 0; x < cropped.width; x++) {
+                    final pixel = cropped.getPixel(x, y);
+                    final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
+                    final value = luminance < 220 ? 0 : 255;
+                    cropped.setPixelRgb(x, y, value, value, value);
+                  }
+                }
+                final thermalImage = img.copyResize(cropped, width: 576,
+                  interpolation: img.Interpolation.average);
+                bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+              }
             }
           }
           bytes.addAll(generator.feed(2));
