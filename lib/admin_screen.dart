@@ -470,7 +470,7 @@ class _AdminScreenState extends State<AdminScreen> {
       await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
         final png = await rasterPage.toPng();
         final decoded = img.decodePng(png);
-        if (decoded != null) bytes.addAll(generator.imageRaster(decoded, align: PosAlign.center));
+        if (decoded != null) bytes.addAll(generator.image(decoded, align: PosAlign.center));
       }
       bytes.addAll(generator.feed(2));
       var printed = true;
