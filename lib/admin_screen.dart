@@ -400,11 +400,67 @@ class _AdminScreenState extends State<AdminScreen> {
       selectedPrinterMac = selected.macAdress;
       selectedPrinterName = selected.name;
 
-      // Thermal output is rasterized from the exact A4 PDF bytes used by A4 printing.
-      final profile = await CapabilityProfile.load();
+      // Reflow the same invoice data to a narrow thermal page; keep the A4 PDF unchanged.
+      final thermalDoc = pw.Document();
+      Uint8List? thermalLogoBytes;
+      if (logoUrl.isNotEmpty) {
+        try { thermalLogoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024); } catch (_) {}
+      }
+      if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
+        try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      }
+      final thermalHeightMm = (145 + items.length * 27).clamp(190, 1200).toDouble();
+      thermalDoc.addPage(pw.Page(
+        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, thermalHeightMm * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          if (thermalLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(thermalLogoBytes!), width: 30 * PdfPageFormat.mm, height: 25 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
+          pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6))),
+          pw.Center(child: pw.Text(businessPhone, style: const pw.TextStyle(fontSize: 7))),
+          pw.Divider(),
+          pw.Text('Bill: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 7)),
+          if (customerName.isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 7)),
+          if (customerPhone.isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 7)),
+          if (customerAddress.isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 7)),
+          pw.Divider(),
+          for (final item in items) pw.Container(
+            margin: const pw.EdgeInsets.only(bottom: 3),
+            decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+              pw.Padding(padding: const pw.EdgeInsets.all(2), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+              pw.TableHelper.fromTextArray(
+                headers: ['QTY','MRP','RATE','TAX','DISC','AMT'],
+                data: [[
+                  '${item['qty'] ?? 0}', '${item['retailPrice'] ?? item['price'] ?? 0}',
+                  '${item['price'] ?? 0}', '${item['taxAmount'] ?? item['tax'] ?? 0}',
+                  '${(((item['price'] ?? 0) is num && (item['price'] ?? 0) > 0) ? (((item['itemDiscount'] ?? 0) as num) * 100 / ((item['price'] ?? 1) as num)) : 0).toStringAsFixed(1)}%',
+                  '${item['amount'] ?? item['total'] ?? 0}',
+                ]],
+                border: pw.TableBorder.all(width: 0.4),
+                headerStyle: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 6),
+                cellAlignment: pw.Alignment.center,
+                cellPadding: const pw.EdgeInsets.all(1),
+              ),
+            ]),
+          ),
+          pw.Divider(),
+          pw.Text('SUBTOTAL: Rs. $billSubtotal', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('ITEM DISCOUNT: Rs. $itemDiscounts', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('BILL DISCOUNT: Rs. $billDiscount', style: const pw.TextStyle(fontSize: 7)),
+          if (taxAmount > 0) pw.Text('TAX: Rs. $taxAmount', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('TOTAL: Rs. $total', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+          if (paid > 0) pw.Text('PAID: Rs. $paid    BALANCE: Rs. ${total - paid}', style: const pw.TextStyle(fontSize: 7)),
+          pw.SizedBox(height: 5),
+          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold))),
+        ]),
+      ));
+      final thermalPdfBytes = await thermalDoc.save();
+      final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
+      await for (final rasterPage in Printing.raster(thermalPdfBytes, dpi: 203)) {
         final png = await rasterPage.toPng();
         final decoded = img.decodePng(png);
         if (decoded != null) {
@@ -443,7 +499,7 @@ class _AdminScreenState extends State<AdminScreen> {
             }
             final thermalImage = img.copyResize(cropped, width: 576,
               interpolation: img.Interpolation.average);
-            bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+            bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           }
         }
       }
@@ -451,7 +507,7 @@ class _AdminScreenState extends State<AdminScreen> {
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 512) {
         final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-        final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd))
+        final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd)))
             .timeout(const Duration(seconds: 12), onTimeout: () => false);
         if (!sent) { printed = false; break; }
         await Future.delayed(const Duration(milliseconds: 10));
