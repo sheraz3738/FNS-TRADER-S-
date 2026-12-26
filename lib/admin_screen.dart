@@ -409,8 +409,13 @@ class _AdminScreenState extends State<AdminScreen> {
       if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
         try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
-      // Compact continuous 80mm receipt: page height follows the actual bill content.
-      final thermalHeightMm = (92 + items.length * 21).clamp(125, 650).toDouble();
+      // Tight continuous 80mm page: estimate wrapped customer/item text, not a fixed oversized roll.
+      var contentLines = 18 + ((customerName.length / 34).ceil()) +
+          ((customerAddress.length / 34).ceil()) + ((customerPhone.length / 34).ceil());
+      for (final item in items) {
+        contentLines += 4 + ((cleanFNSInvoiceItemName(item['name']).length / 30).ceil());
+      }
+      final thermalHeightMm = (contentLines * 4.0 + 28).clamp(105, 650).toDouble();
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, thermalHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
