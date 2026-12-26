@@ -409,25 +409,24 @@ class _AdminScreenState extends State<AdminScreen> {
       if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
         try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
-      final thermalHeightMm = (145 + items.length * 27).clamp(190, 1200).toDouble();
+      // Compact continuous 80mm receipt: page height follows the actual bill content.
+      final thermalHeightMm = (92 + items.length * 21).clamp(125, 650).toDouble();
       thermalDoc.addPage(pw.Page(
-        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, thermalHeightMm * PdfPageFormat.mm, marginAll: 3 * PdfPageFormat.mm),
+        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, thermalHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (thermalLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(thermalLogoBytes!), width: 30 * PdfPageFormat.mm, height: 25 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
-          pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6))),
-          pw.Center(child: pw.Text(businessPhone, style: const pw.TextStyle(fontSize: 7))),
+          if (thermalLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(thermalLogoBytes!), width: 27 * PdfPageFormat.mm, height: 19 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
           pw.Divider(),
-          pw.Text('Bill: $invoiceNo    Date: ${date.toString().substring(0, 10)}    Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 7)),
-          if (customerName.isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 7)),
-          if (customerPhone.isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}    Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 7)),
+          if (customerName.isNotEmpty) pw.Text('Customer Name: $customerName', style: const pw.TextStyle(fontSize: 7)),
           if (customerAddress.isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 7)),
+          if (customerPhone.isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 7)),
           pw.Divider(),
           for (final item in items) pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 3),
+            margin: const pw.EdgeInsets.only(bottom: 2),
             decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              pw.Padding(padding: const pw.EdgeInsets.all(2), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+              pw.Padding(padding: const pw.EdgeInsets.fromLTRB(2, 2, 2, 1), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
               pw.TableHelper.fromTextArray(
                 headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
                 data: [[
@@ -437,8 +436,8 @@ class _AdminScreenState extends State<AdminScreen> {
                   '${item['amount'] ?? item['total'] ?? 0}',
                 ]],
                 border: pw.TableBorder.all(width: 0.4),
-                headerStyle: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 6),
+                headerStyle: pw.TextStyle(fontSize: 5.8, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 6.5),
                 cellAlignment: pw.Alignment.center,
                 cellPadding: const pw.EdgeInsets.all(1),
               ),
