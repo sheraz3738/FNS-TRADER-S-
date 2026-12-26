@@ -233,9 +233,9 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
       final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
       final logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
-      final lineCount = meta.fold<int>(0, (n, s) => n + ((s.length / 34).ceil().clamp(1, 3))) +
-          items.fold<int>(0, (n, item) => n + 3 + (((item['name'] ?? '').toString().length / 32).ceil())) +
-          totals.length + ((footer.length / 36).ceil());
+      var lineCount = totals.length + ((footer.length / 36).ceil());
+      for (final line in meta) { lineCount += (line.length / 34).ceil().clamp(1, 3).toInt(); }
+      for (final item in items) { lineCount += 3 + ((item['name'] ?? '').toString().length / 32).ceil(); }
       final pageHeight = (48 + lineCount * 4.0 + items.length * 3.0).clamp(100, 700).toDouble();
       final pdf = pw.Document();
       pdf.addPage(pw.Page(
@@ -244,7 +244,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 29 * PdfPageFormat.mm, height: 19 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
           pw.Divider(),
-          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 7), maxLines: 3),
+          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
           pw.Divider(),
           for (final item in items) pw.Container(
             margin: const pw.EdgeInsets.only(bottom: 2),
