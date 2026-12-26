@@ -199,45 +199,118 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   window.__fnsThermalPrintPending=true;
   const root=document.querySelector('#invoiceContent .receipt');
   if(!root){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
-  const capture=async()=>{
-   if(!window.html2canvas){
-    await new Promise((resolve,reject)=>{
-     const urls=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'];
-     let index=0;const loadNext=()=>{if(index>=urls.length){reject(new Error('Receipt capture library dono sources se load nahi hui'));return;}
-      const sc=document.createElement('script');sc.src=urls[index++];sc.onload=()=>resolve();sc.onerror=()=>{sc.remove();loadNext();};document.head.appendChild(sc);};
-     loadNext();setTimeout(()=>reject(new Error('Receipt capture timeout')),20000);
-    });
-   }
-   const host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-12000px;top:0;width:280px;background:#fff;z-index:-1';
-   const clone=root.cloneNode(true);
-   clone.style.width='280px';clone.style.minWidth='0';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';clone.style.overflow='hidden';clone.style.height='auto';clone.style.minHeight='0';clone.style.padding='0';
-   // Thermal header must show the original logo and store name only.
-   const thermalHead=clone.querySelector('.receipt-head');
-   if(thermalHead){
-    Array.from(thermalHead.children).forEach((el,index)=>{if(index>1)el.remove();});
-    const logo=thermalHead.querySelector('img');if(logo){logo.style.width='34mm';logo.style.maxHeight='19mm';logo.style.margin='0 auto 2px';}
-    const title=thermalHead.querySelector('h2');if(title){title.style.fontSize='15px';title.style.margin='1px 0 3px';}
-   }
-   // Compact thermal spacing and prevent mobile/A4 table overflow.
-   clone.querySelectorAll('hr').forEach(el=>{el.style.margin='3px 0';});
-   clone.querySelectorAll('.receipt-meta').forEach(el=>{el.style.gap='2px';el.style.fontSize='10px';});
-   clone.querySelectorAll('.receipt-item').forEach(t=>{t.style.minWidth='0';t.style.width='100%';t.style.maxWidth='100%';t.style.tableLayout='fixed';t.style.margin='3px 0';});
-   clone.querySelectorAll('table').forEach(t=>{t.style.minWidth='0';t.style.width='100%';t.style.maxWidth='100%';t.style.tableLayout='fixed';});
-   clone.querySelectorAll('th,td').forEach(c=>{c.style.whiteSpace='normal';c.style.overflowWrap='anywhere';c.style.padding='3px 1px';});
-   const foot=clone.querySelector('.receipt-foot');if(foot)foot.style.marginTop='5px';
-   host.appendChild(clone);document.body.appendChild(host);
-   try{
-    await Promise.all(Array.from(clone.querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
-    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:280,windowWidth:794,scrollX:0,scrollY:0});
-    FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:canvas.toDataURL('image/png').split(',')[1]}));
-   }finally{host.remove();}
-  };
-  capture().catch(e=>{window.__fnsThermalPrintPending=false;FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:e.message}));});
+  const items=Array.from(root.querySelectorAll('.receipt-item')).map(table=>{
+   const rows=Array.from(table.querySelectorAll('tr'));
+   const name=table.querySelector('.item-name')?.innerText?.trim()||'Item';
+   const cells=rows.length>2?Array.from(rows[2].querySelectorAll('td')).map(td=>td.innerText.trim()):[];
+   return {name:name,values:cells};
+  });
+  const meta=Array.from(root.querySelectorAll('.receipt-meta > div')).map(el=>el.innerText.trim()).filter(Boolean);
+  const totals=Array.from(root.querySelectorAll('.receipt-total > div,.receipt-total > b')).map(el=>el.innerText.trim()).filter(Boolean);
+  const storeName=root.querySelector('.receipt-head h2')?.innerText?.trim()||'FNS TRADERS';
+  const footer=root.querySelector('.receipt-foot')?.innerText?.trim()||'Please check good and expiry date, no responsibility after delivery. Thanks.';
+  FnsPrinter.postMessage(JSON.stringify({action:'printReceiptData',storeName:storeName,meta:meta,items:items,totals:totals,footer:footer}));
  };
 })();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
+  }
+
+  Future<void> _printReceiptData(Map<String, dynamic> data) async {
+    if (printerBusy) {
+      await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+      return;
+    }
+    printerBusy = true;
+    try {
+      if (!await _ensurePrinterConnected()) {
+        await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
+        return;
+      }
+      final storeName = (data['storeName'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
+      final meta = (data['meta'] as List? ?? []).map((e) => e.toString()).toList();
+      final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+      final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
+      final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
+      final logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
+      final lineCount = meta.fold<int>(0, (n, s) => n + ((s.length / 34).ceil().clamp(1, 3))) +
+          items.fold<int>(0, (n, item) => n + 3 + (((item['name'] ?? '').toString().length / 32).ceil())) +
+          totals.length + ((footer.length / 36).ceil());
+      final pageHeight = (48 + lineCount * 4.0 + items.length * 3.0).clamp(100, 700).toDouble();
+      final pdf = pw.Document();
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
+        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 29 * PdfPageFormat.mm, height: 19 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
+          pw.Divider(),
+          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 7), maxLines: 3),
+          pw.Divider(),
+          for (final item in items) pw.Container(
+            margin: const pw.EdgeInsets.only(bottom: 2),
+            decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+              pw.Padding(padding: const pw.EdgeInsets.fromLTRB(2, 2, 2, 1),
+                child: pw.Text('(${(item['name'] ?? 'Item').toString()})', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+              pw.TableHelper.fromTextArray(
+                headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
+                data: [((item['values'] as List?) ?? []).map((v) => v.toString()).toList()],
+                border: pw.TableBorder.all(width: 0.4),
+                headerStyle: pw.TextStyle(fontSize: 5.8, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 6.2),
+                cellAlignment: pw.Alignment.center,
+                cellPadding: const pw.EdgeInsets.all(1),
+              ),
+            ]),
+          ),
+          pw.Divider(),
+          for (final line in totals) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
+          pw.SizedBox(height: 4),
+          pw.Center(child: pw.Text(footer, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold))),
+        ]),
+      ));
+      final pdfBytes = await pdf.save();
+      final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
+      final generator = Generator(PaperSize.mm80, profile);
+      final bytes = <int>[]..addAll(generator.reset());
+      await for (final page in Printing.raster(pdfBytes, dpi: 203)) {
+        final decoded = img.decodePng(await page.toPng());
+        if (decoded == null) continue;
+        var minX = decoded.width, minY = decoded.height, maxX = -1, maxY = -1;
+        for (var y = 0; y < decoded.height; y += 2) {
+          for (var x = 0; x < decoded.width; x += 2) {
+            final p = decoded.getPixel(x, y);
+            if (p.r < 238 || p.g < 238 || p.b < 238) {
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) continue;
+        minX = (minX - 8).clamp(0, decoded.width - 1).toInt();
+        minY = (minY - 8).clamp(0, decoded.height - 1).toInt();
+        maxX = (maxX + 8).clamp(0, decoded.width - 1).toInt();
+        maxY = (maxY + 8).clamp(0, decoded.height - 1).toInt();
+        final crop = img.copyCrop(decoded, x: minX, y: minY, width: maxX-minX+1, height: maxY-minY+1);
+        for (var y=0;y<crop.height;y++) { for (var x=0;x<crop.width;x++) {
+          final p=crop.getPixel(x,y); final lum=(p.r*299+p.g*587+p.b*114)~/1000;
+          final v=lum<220?0:255; crop.setPixelRgb(x,y,v,v,v);
+        }}
+        final thermal = img.copyResize(crop,width:576,interpolation:img.Interpolation.average);
+        bytes.addAll(List<int>.from(generator.image(thermal,align:PosAlign.center)));
+      }
+      bytes.addAll(generator.feed(2));
+      var sentOk=true;
+      for(var offset=0;offset<bytes.length;offset+=512){
+        final packetEnd=(offset+512<bytes.length)?offset+512:bytes.length;
+        final ok=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,packetEnd))).timeout(const Duration(seconds:12),onTimeout:()=>false);
+        if(!ok){sentOk=false;break;}
+        await Future.delayed(const Duration(milliseconds:10));
+      }
+      await _sendToPage({'connected':sentOk,'busy':false,'message':sentOk?'Final thermal bill printer ko send ho gaya.':'Bill ka data printer tak poora send nahi hua.'});
+    } finally {
+      printerBusy = false;
+    }
   }
 
   Future<void> _handlePrinterMessage(JavaScriptMessage message) async {
@@ -296,6 +369,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'captureError') {
         await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt capture nahi hui: ' + (data['message'] ?? 'Unknown error').toString()});
+      } else if (action == 'printReceiptData') {
+        await _printReceiptData(data);
       } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
