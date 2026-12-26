@@ -211,11 +211,14 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const host=document.createElement('div');
    host.style.cssText='position:fixed;left:-12000px;top:0;width:280px;background:#fff;z-index:-1';
    const clone=root.cloneNode(true);
-   clone.style.width='280px';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';
+   clone.style.width='280px';clone.style.minWidth='0';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';clone.style.overflow='hidden';
+   // Mobile CSS applies min-width:570px to all tables; override it for this 80mm receipt.
+   clone.querySelectorAll('table').forEach(t=>{t.style.minWidth='0';t.style.width='100%';t.style.maxWidth='100%';t.style.tableLayout='fixed';});
+   clone.querySelectorAll('th,td').forEach(c=>{c.style.whiteSpace='normal';c.style.overflowWrap='anywhere';});
    host.appendChild(clone);document.body.appendChild(host);
    try{
     await Promise.all(Array.from(clone.querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
-    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:280,windowWidth:320,scrollX:0,scrollY:0});
+    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:280,windowWidth:794,scrollX:0,scrollY:0});
     FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:canvas.toDataURL('image/png').split(',')[1]}));
    }finally{host.remove();}
   };
