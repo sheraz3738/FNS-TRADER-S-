@@ -202,19 +202,20 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   const capture=async()=>{
    if(!window.html2canvas){
     await new Promise((resolve,reject)=>{
-     const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-     sc.onload=resolve;sc.onerror=()=>reject(new Error('Receipt capture library load nahi hui'));document.head.appendChild(sc);
-     setTimeout(()=>reject(new Error('Receipt capture timeout')),12000);
+     const urls=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'];
+     let index=0;const loadNext=()=>{if(index>=urls.length){reject(new Error('Receipt capture library dono sources se load nahi hui'));return;}
+      const sc=document.createElement('script');sc.src=urls[index++];sc.onload=()=>resolve();sc.onerror=()=>{sc.remove();loadNext();};document.head.appendChild(sc);};
+     loadNext();setTimeout(()=>reject(new Error('Receipt capture timeout')),20000);
     });
    }
    const host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-12000px;top:0;width:700px;background:#fff;z-index:-1';
+   host.style.cssText='position:fixed;left:-12000px;top:0;width:280px;background:#fff;z-index:-1';
    const clone=root.cloneNode(true);
-   clone.style.width='700px';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';
+   clone.style.width='280px';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';
    host.appendChild(clone);document.body.appendChild(host);
    try{
     await Promise.all(Array.from(clone.querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
-    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:700,windowWidth:794,scrollX:0,scrollY:0});
+    const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,width:280,windowWidth:320,scrollX:0,scrollY:0});
     FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:canvas.toDataURL('image/png').split(',')[1]}));
    }finally{host.remove();}
   };
@@ -305,13 +306,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           // Wrap the captured A4-width receipt in a PDF, then rasterize that same content for ESC/POS.
           final pdfDoc = pw.Document();
-          final a4Width = PdfPageFormat.a4.width;
-          final contentWidth = a4Width - (24 * PdfPageFormat.mm);
+          final thermalWidth = 76 * PdfPageFormat.mm;
+          final contentWidth = 70 * PdfPageFormat.mm;
           final imageHeight = contentWidth * receiptImage.height / receiptImage.width;
           final requiredPageHeight = imageHeight + (24 * PdfPageFormat.mm);
-          final pageHeight = requiredPageHeight > PdfPageFormat.a4.height ? requiredPageHeight : PdfPageFormat.a4.height;
+          final pageHeight = requiredPageHeight;
           pdfDoc.addPage(pw.Page(
-            pageFormat: PdfPageFormat(a4Width, pageHeight, marginAll: 0),
+            pageFormat: PdfPageFormat(thermalWidth, pageHeight, marginAll: 0),
             margin: pw.EdgeInsets.zero,
             build: (_) => pw.Padding(
               padding: pw.EdgeInsets.only(top: 12 * PdfPageFormat.mm),
@@ -364,7 +365,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                 }
                 final thermalImage = img.copyResize(cropped, width: 576,
                   interpolation: img.Interpolation.average);
-                bytes.addAll(generator.image(thermalImage, align: PosAlign.center));
+                bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
               }
             }
           }
@@ -372,7 +373,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           var ok = true;
           for (var offset = 0; offset < bytes.length; offset += 512) {
             final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-            final sent = await PrintBluetoothThermal.writeBytes(bytes.sublist(offset, packetEnd)).timeout(const Duration(seconds: 12), onTimeout: () => false);
+            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 12), onTimeout: () => false);
             if (!sent) { ok = false; break; }
             await Future.delayed(const Duration(milliseconds: 10));
           }
