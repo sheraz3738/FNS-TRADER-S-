@@ -415,11 +415,10 @@ class _AdminScreenState extends State<AdminScreen> {
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
           if (thermalLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(thermalLogoBytes!), width: 30 * PdfPageFormat.mm, height: 25 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
-          pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7))),
           pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6))),
           pw.Center(child: pw.Text(businessPhone, style: const pw.TextStyle(fontSize: 7))),
           pw.Divider(),
-          pw.Text('Bill: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('Bill: $invoiceNo    Date: ${date.toString().substring(0, 10)}    Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 7)),
           if (customerName.isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 7)),
           if (customerPhone.isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 7)),
           if (customerAddress.isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 7)),
@@ -430,7 +429,7 @@ class _AdminScreenState extends State<AdminScreen> {
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
               pw.Padding(padding: const pw.EdgeInsets.all(2), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
               pw.TableHelper.fromTextArray(
-                headers: ['QTY','MRP','RATE','TAX','DISC','AMT'],
+                headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
                 data: [[
                   '${item['qty'] ?? 0}', '${item['retailPrice'] ?? item['price'] ?? 0}',
                   '${item['price'] ?? 0}', '${item['taxAmount'] ?? item['tax'] ?? 0}',
@@ -446,12 +445,12 @@ class _AdminScreenState extends State<AdminScreen> {
             ]),
           ),
           pw.Divider(),
-          pw.Text('SUBTOTAL: Rs. $billSubtotal', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('ITEM DISCOUNT: Rs. $itemDiscounts', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('BILL DISCOUNT: Rs. $billDiscount', style: const pw.TextStyle(fontSize: 7)),
-          if (taxAmount > 0) pw.Text('TAX: Rs. $taxAmount', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('TOTAL: Rs. $total', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-          if (paid > 0) pw.Text('PAID: Rs. $paid    BALANCE: Rs. ${total - paid}', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('TOTAL: Rs. $total', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('OLD BALANCE: Rs. 0', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('TOTAL BALANCE: Rs. $total', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('CASH RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 7)),
+          pw.Text('NET BALANCE: Rs. ${total - paid}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 5),
           pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold))),
         ]),
@@ -622,6 +621,10 @@ class _AdminScreenState extends State<AdminScreen> {
           total: finalTotal,
           taxPercent: advanceTaxRate,
           taxAmount: advanceTaxAmount,
+          paid: 0,
+          customerName: customer.text.trim(),
+          customerPhone: phone.text.trim(),
+          customerAddress: address.text.trim(),
           pdfBytes: invoicePdfBytes,
         );
       } else {
