@@ -211,10 +211,21 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const host=document.createElement('div');
    host.style.cssText='position:fixed;left:-12000px;top:0;width:280px;background:#fff;z-index:-1';
    const clone=root.cloneNode(true);
-   clone.style.width='280px';clone.style.minWidth='0';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';clone.style.overflow='hidden';
-   // Mobile CSS applies min-width:570px to all tables; override it for this 80mm receipt.
+   clone.style.width='280px';clone.style.minWidth='0';clone.style.maxWidth='none';clone.style.boxSizing='border-box';clone.style.background='#fff';clone.style.overflow='hidden';clone.style.height='auto';clone.style.minHeight='0';clone.style.padding='0';
+   // Thermal header must show the original logo and store name only.
+   const thermalHead=clone.querySelector('.receipt-head');
+   if(thermalHead){
+    Array.from(thermalHead.children).forEach((el,index)=>{if(index>1)el.remove();});
+    const logo=thermalHead.querySelector('img');if(logo){logo.style.width='34mm';logo.style.maxHeight='19mm';logo.style.margin='0 auto 2px';}
+    const title=thermalHead.querySelector('h2');if(title){title.style.fontSize='15px';title.style.margin='1px 0 3px';}
+   }
+   // Compact thermal spacing and prevent mobile/A4 table overflow.
+   clone.querySelectorAll('hr').forEach(el=>{el.style.margin='3px 0';});
+   clone.querySelectorAll('.receipt-meta').forEach(el=>{el.style.gap='2px';el.style.fontSize='10px';});
+   clone.querySelectorAll('.receipt-item').forEach(t=>{t.style.minWidth='0';t.style.width='100%';t.style.maxWidth='100%';t.style.tableLayout='fixed';t.style.margin='3px 0';});
    clone.querySelectorAll('table').forEach(t=>{t.style.minWidth='0';t.style.width='100%';t.style.maxWidth='100%';t.style.tableLayout='fixed';});
-   clone.querySelectorAll('th,td').forEach(c=>{c.style.whiteSpace='normal';c.style.overflowWrap='anywhere';});
+   clone.querySelectorAll('th,td').forEach(c=>{c.style.whiteSpace='normal';c.style.overflowWrap='anywhere';c.style.padding='3px 1px';});
+   const foot=clone.querySelector('.receipt-foot');if(foot)foot.style.marginTop='5px';
    host.appendChild(clone);document.body.appendChild(host);
    try{
     await Promise.all(Array.from(clone.querySelectorAll('img')).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
