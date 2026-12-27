@@ -399,15 +399,9 @@ class _AdminScreenState extends State<AdminScreen> {
       selectedPrinterName = selected.name;
 
       // Build a true 76mm receipt PDF. Never shrink an A4 page to thermal width.
+      // Thermal receipt par sirf approved FNS logo asset use hoga; remote/alternate logo nahi.
       Uint8List? logoBytes;
-      try {
-        if (logoUrl.startsWith('http://') || logoUrl.startsWith('https://')) {
-          logoBytes = (await NetworkAssetBundle(Uri.parse(logoUrl)).load(logoUrl)).buffer.asUint8List();
-        }
-      } catch (_) {}
-      if (logoBytes == null || logoBytes.isEmpty) {
-        try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
-      }
+      try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
       final estimatedHeightMm = (82 + items.length * 19 + nameLines * 2.8 + (metaChars / 34).ceil() * 3.5).clamp(120, 3000).toDouble();
@@ -415,7 +409,7 @@ class _AdminScreenState extends State<AdminScreen> {
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, estimatedHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 27 * PdfPageFormat.mm, height: 17 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 32 * PdfPageFormat.mm, height: 20 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8))),
           if (legalName.trim().isNotEmpty) pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
           if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
