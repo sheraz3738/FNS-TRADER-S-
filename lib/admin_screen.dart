@@ -327,6 +327,7 @@ class _AdminScreenState extends State<AdminScreen> {
   int get finalTotal => taxableTotal;
 
   Future<bool> _printThermalDirect({
+    Uint8List? a4PdfBytes,
     required String businessName,
     required String legalName,
     required String businessAddress,
@@ -465,7 +466,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
         ]),
       ));
-      final thermalPdfBytes = await thermalDoc.save();
+      // Invoice thermal output uses the exact A4 PDF; order-only print keeps its existing receipt fallback.
+      final thermalPdfBytes = a4PdfBytes ?? await thermalDoc.save();
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
@@ -610,6 +612,7 @@ class _AdminScreenState extends State<AdminScreen> {
       var printSucceeded = false;
       if (thermal) {
         printSucceeded = await _printThermalDirect(
+          a4PdfBytes: invoicePdfBytes,
           businessName: businessName,
           legalName: legalName,
           businessAddress: businessAddress,
@@ -711,6 +714,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
+          a4PdfBytes: invoicePdfBytes,
           businessName: (settings['businessName'] ?? 'FNS TRADERS').toString(),
           legalName: (settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
           businessAddress: (settings['address'] ?? '').toString(),
