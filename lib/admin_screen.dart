@@ -396,117 +396,58 @@ class _AdminScreenState extends State<AdminScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', selected.macAdress);
       await prefs.setString('fns_pos_printer_name', selected.name);
-      await Future.delayed(const Duration(milliseconds: 500));
       selectedPrinterMac = selected.macAdress;
       selectedPrinterName = selected.name;
 
-      // Reflow the same invoice data to a narrow thermal page; keep the A4 PDF unchanged.
-      final thermalDoc = pw.Document();
-      Uint8List? thermalLogoBytes;
-      if (logoUrl.isNotEmpty) {
-        try { thermalLogoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024); } catch (_) {}
-      }
-      if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
-        try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
-      }
-      // Tight continuous 80mm page: estimate wrapped customer/item text, not a fixed oversized roll.
-      var contentLines = 18 + ((customerName.length / 34).ceil()) +
-          ((customerAddress.length / 34).ceil()) + ((customerPhone.length / 34).ceil());
-      for (final item in items) {
-        contentLines += 4 + ((cleanFNSInvoiceItemName(item['name']).length / 30).ceil());
-      }
-      final thermalHeightMm = (contentLines * 4.0 + 28).clamp(105, 650).toDouble();
-      thermalDoc.addPage(pw.Page(
-        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, thermalHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
-        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (thermalLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(thermalLogoBytes!), width: 27 * PdfPageFormat.mm, height: 19 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
-          pw.Divider(),
-          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}    Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 7)),
-          if (customerName.isNotEmpty) pw.Text('Customer Name: $customerName', style: const pw.TextStyle(fontSize: 7)),
-          if (customerAddress.isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 7)),
-          if (customerPhone.isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 7)),
-          pw.Divider(),
-          for (final item in items) pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 2),
-            decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              pw.Padding(padding: const pw.EdgeInsets.fromLTRB(2, 2, 2, 1), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
-              pw.TableHelper.fromTextArray(
-                headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
-                data: [[
-                  '${item['qty'] ?? 0}', '${item['retailPrice'] ?? item['price'] ?? 0}',
-                  '${item['price'] ?? 0}', '${item['taxAmount'] ?? item['tax'] ?? 0}',
-                  '${(((item['price'] ?? 0) is num && (item['price'] ?? 0) > 0) ? (((item['itemDiscount'] ?? 0) as num) * 100 / ((item['price'] ?? 1) as num)) : 0).toStringAsFixed(1)}%',
-                  '${item['amount'] ?? item['total'] ?? 0}',
-                ]],
-                border: pw.TableBorder.all(width: 0.4),
-                headerStyle: pw.TextStyle(fontSize: 5.8, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 6.5),
-                cellAlignment: pw.Alignment.center,
-                cellPadding: const pw.EdgeInsets.all(1),
-              ),
-            ]),
-          ),
-          pw.Divider(),
-          pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('TOTAL: Rs. $total', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('OLD BALANCE: Rs. 0', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('TOTAL BALANCE: Rs. $total', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('CASH RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('NET BALANCE: Rs. ${total - paid}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 5),
-          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold))),
-        ]),
-      ));
-      final thermalPdfBytes = await thermalDoc.save();
+      // Thermal output is rasterized from the exact same PDF bytes used by A4.
+      // Crop blank page margins, then fit the visible receipt to the 80mm print width.
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      await for (final rasterPage in Printing.raster(thermalPdfBytes, dpi: 203)) {
-        final png = await rasterPage.toPng();
-        final decoded = img.decodePng(png);
-        if (decoded != null) {
-          // Find the actual printed area on the A4 raster and remove all surrounding paper.
-          var minX = decoded.width;
-          var minY = decoded.height;
-          var maxX = -1;
-          var maxY = -1;
-          for (var y = 0; y < decoded.height; y += 2) {
-            for (var x = 0; x < decoded.width; x += 2) {
-              final px = decoded.getPixel(x, y);
-              if (px.r < 235 || px.g < 235 || px.b < 235) {
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
-              }
+      var printedAnyPage = false;
+      await for (final page in Printing.raster(pdfBytes, dpi: 203)) {
+        final decoded = img.decodePng(await page.toPng());
+        if (decoded == null) continue;
+        var minX = decoded.width, minY = decoded.height, maxX = -1, maxY = -1;
+        // Sample every second pixel to find the receipt's real ink bounds.
+        for (var y = 0; y < decoded.height; y += 2) {
+          for (var x = 0; x < decoded.width; x += 2) {
+            final p = decoded.getPixel(x, y);
+            if (p.r < 238 || p.g < 238 || p.b < 238) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
             }
-          }
-          if (maxX >= minX && maxY >= minY) {
-            const edge = 10;
-            minX = (minX - edge).clamp(0, decoded.width - 1).toInt();
-            minY = (minY - edge).clamp(0, decoded.height - 1).toInt();
-            maxX = (maxX + edge).clamp(0, decoded.width - 1).toInt();
-            maxY = (maxY + edge).clamp(0, decoded.height - 1).toInt();
-            final cropped = img.copyCrop(decoded, x: minX, y: minY,
-              width: maxX - minX + 1, height: maxY - minY + 1);
-            // Strengthen anti-aliased grey PDF text before monochrome thermal printing.
-            for (var y = 0; y < cropped.height; y++) {
-              for (var x = 0; x < cropped.width; x++) {
-                final px = cropped.getPixel(x, y);
-                final luminance = (px.r * 299 + px.g * 587 + px.b * 114) ~/ 1000;
-                final v = luminance < 220 ? 0 : 255;
-                cropped.setPixelRgb(x, y, v, v, v);
-              }
-            }
-            final thermalImage = img.copyResize(cropped, width: 576,
-              interpolation: img.Interpolation.average);
-            bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           }
         }
+        if (maxX < minX || maxY < minY) continue;
+        const edge = 5;
+        minX = (minX - edge).clamp(0, decoded.width - 1).toInt();
+        minY = (minY - edge).clamp(0, decoded.height - 1).toInt();
+        maxX = (maxX + edge).clamp(0, decoded.width - 1).toInt();
+        maxY = (maxY + edge).clamp(0, decoded.height - 1).toInt();
+        final crop = img.copyCrop(decoded, x: minX, y: minY,
+          width: maxX - minX + 1, height: maxY - minY + 1);
+        for (var y = 0; y < crop.height; y++) {
+          for (var x = 0; x < crop.width; x++) {
+            final p = crop.getPixel(x, y);
+            final lum = (p.r * 299 + p.g * 587 + p.b * 114) ~/ 1000;
+            final v = lum < 220 ? 0 : 255;
+            crop.setPixelRgb(x, y, v, v, v);
+          }
+        }
+        final thermalImage = img.copyResize(crop, width: 576,
+          interpolation: img.Interpolation.average);
+        bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
+        printedAnyPage = true;
       }
-      bytes.addAll(generator.feed(2));
+      if (!printedAnyPage) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF mein print hone wala content nahi mila.')));
+        return false;
+      }
+      // Only a short tail feed; no oversized fixed-height receipt or extra blank band.
+      bytes.addAll(generator.feed(1));
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 512) {
         final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
