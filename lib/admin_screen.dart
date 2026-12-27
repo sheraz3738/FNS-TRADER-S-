@@ -468,8 +468,8 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
         ]),
       ));
-      // Invoice thermal output uses the exact A4 PDF; order-only print keeps its existing receipt fallback.
-      final thermalPdfBytes = a4PdfBytes ?? await thermalDoc.save();
+      // Always use the purpose-built 76mm thermal layout. Never scale an A4 page down to receipt width.
+      final thermalPdfBytes = await thermalDoc.save();
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
