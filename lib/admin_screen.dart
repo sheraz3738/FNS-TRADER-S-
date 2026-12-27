@@ -408,7 +408,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (logoBytes == null || logoBytes.isEmpty) {
         try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
-      final nameLines = items.fold<int>(0, (sum, item) => sum + ((cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5)));
+      final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
       final estimatedHeightMm = (82 + items.length * 19 + nameLines * 2.8 + (metaChars / 34).ceil() * 3.5).clamp(120, 3000).toDouble();
       final thermalDoc = pw.Document();
