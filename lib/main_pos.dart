@@ -198,23 +198,38 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   if(format!=='thermal'){if(oldPrintBill)oldPrintBill(format);else window.print();return;}
   if(window.__fnsThermalPrintPending)return;
   window.__fnsThermalPrintPending=true;
-  const root=document.querySelector('#invoiceContent .receipt');
-  if(!root){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
-  if(typeof window.html2canvas!=='function'){
-   window.__fnsThermalPrintPending=false;
-   alert('Receipt capture library load nahi hui. Internet ON karke dobara try karein.');
-   return;
-  }
+  const source=document.querySelector('#invoiceContent .receipt');
+  if(!source){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
+  let host=null;
   try{
-   const rect=root.getBoundingClientRect();
-   const scale=Math.max(1,Math.min(2,576/Math.max(1,rect.width)));
-   const canvas=await window.html2canvas(root,{backgroundColor:'#ffffff',scale:scale,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
+   if(typeof window.html2canvas!=='function'){
+    let loader=document.getElementById('fnsHtml2Canvas');
+    if(!loader){loader=document.createElement('script');loader.id='fnsHtml2Canvas';loader.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';document.head.appendChild(loader);}
+    await new Promise((resolve,reject)=>{
+     if(typeof window.html2canvas==='function'){resolve();return;}
+     const timeout=setTimeout(()=>reject(new Error('Capture library load timeout')),10000);
+     loader.addEventListener('load',()=>{clearTimeout(timeout);resolve();},{once:true});
+     loader.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('Capture library load failed'));},{once:true});
+    });
+   }
+   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+   // Render invoice at A4 printable width, then convert that artwork to the 80mm PDF.
+   host=document.createElement('div');
+   host.style.cssText='position:fixed;left:-20000px;top:0;width:186mm;padding:0;margin:0;background:#fff;z-index:-1;display:block';
+   const page=source.cloneNode(true);
+   page.style.cssText='width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
+   host.appendChild(page);document.body.appendChild(host);
+   await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
    const imageData=canvas.toDataURL('image/png').split(',')[1];
-   if(!imageData)throw new Error('Receipt image empty hai');
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData}));
+   if(!imageData)throw new Error('A4 invoice image empty hai');
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData,sourceFormat:'A4'}));
   }catch(e){
    window.__fnsThermalPrintPending=false;
-   alert('Receipt capture error: '+(e&&e.message?e.message:e));
+   alert('A4 invoice conversion error: '+(e&&e.message?e.message:e));
+  }finally{
+   if(host&&host.parentNode)host.parentNode.removeChild(host);
   }
  };
 })();
@@ -300,7 +315,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image decode nahi hui.'});
             return;
           }
-          // Wrap the captured A4-width receipt in a PDF, then rasterize that same content for ESC/POS.
+          // Convert A4-width invoice artwork into a 76mm PDF, then rasterize it as ESC/POS.
           final pdfDoc = pw.Document();
           final thermalWidth = 76 * PdfPageFormat.mm;
           final contentWidth = 70 * PdfPageFormat.mm;
