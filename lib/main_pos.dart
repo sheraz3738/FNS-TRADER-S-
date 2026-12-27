@@ -176,6 +176,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
  panel.style.cssText='background:#fff;border:1px solid #e4ece7;border-radius:15px;padding:18px;margin:16px 0';
  panel.innerHTML='<h3 style="margin:0 0 10px;color:#17251f">Bluetooth Thermal Printer (80mm)</h3><p id="fnsPrinterStatus" style="color:#6d7c74;margin:0 0 12px">Printer abhi connect nahi hai.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft" id="fnsScanPrinter">Find Paired Printer</button><button class="primary" id="fnsTestPrinter" disabled>Test Print</button><button class="ghost" id="fnsDisconnectPrinter" disabled>Disconnect</button></div><div id="fnsPrinterList" style="margin-top:12px"></div><small style="display:block;color:#6d7c74;margin-top:10px">Pehle Android Settings → Bluetooth mein printer pair karein. Phir yahan Find Paired Printer dabayein.</small>';
  section.appendChild(panel);
+ if(!window.html2canvas&&!document.getElementById('fnsHtml2Canvas')){const captureScript=document.createElement('script');captureScript.id='fnsHtml2Canvas';captureScript.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';captureScript.async=true;document.head.appendChild(captureScript);}
  document.getElementById('fnsScanPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'list'}));
  document.getElementById('fnsTestPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'test'}));
  document.getElementById('fnsDisconnectPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'disconnect'}));
@@ -193,138 +194,32 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
  const oldPrintBill=window.printBill;
- window.printBill=function(format){
+ window.printBill=async function(format){
   if(format!=='thermal'){if(oldPrintBill)oldPrintBill(format);else window.print();return;}
   if(window.__fnsThermalPrintPending)return;
   window.__fnsThermalPrintPending=true;
   const root=document.querySelector('#invoiceContent .receipt');
   if(!root){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
-  const items=Array.from(root.querySelectorAll('.receipt-item')).map(table=>{
-   const rows=Array.from(table.querySelectorAll('tr'));
-   const name=table.querySelector('.item-name')?.innerText?.trim()||'Item';
-   const cells=rows.length>2?Array.from(rows[2].querySelectorAll('td')).map(td=>td.innerText.trim()):[];
-   return {name:name,values:cells};
-  });
-  const meta=Array.from(root.querySelectorAll('.receipt-meta > div')).map(el=>el.innerText.trim()).filter(Boolean);
-  const totals=Array.from(root.querySelectorAll('.receipt-total > div,.receipt-total > b')).map(el=>el.innerText.trim()).filter(Boolean);
-  const storeName=root.querySelector('.receipt-head h2')?.innerText?.trim()||'FNS TRADERS';
-  const footer=root.querySelector('.receipt-foot')?.innerText?.trim()||'Please check good and expiry date, no responsibility after delivery. Thanks.';
-  const logoUrl=root.querySelector('.receipt-head img')?.src||'';
-  FnsPrinter.postMessage(JSON.stringify({action:'printReceiptData',storeName:storeName,logoUrl:logoUrl,meta:meta,items:items,totals:totals,footer:footer}));
+  if(typeof window.html2canvas!=='function'){
+   window.__fnsThermalPrintPending=false;
+   alert('Receipt capture library load nahi hui. Internet ON karke dobara try karein.');
+   return;
+  }
+  try{
+   const rect=root.getBoundingClientRect();
+   const scale=Math.max(1,Math.min(2,576/Math.max(1,rect.width)));
+   const canvas=await window.html2canvas(root,{backgroundColor:'#ffffff',scale:scale,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
+   const imageData=canvas.toDataURL('image/png').split(',')[1];
+   if(!imageData)throw new Error('Receipt image empty hai');
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData}));
+  }catch(e){
+   window.__fnsThermalPrintPending=false;
+   alert('Receipt capture error: '+(e&&e.message?e.message:e));
+  }
  };
 })();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
-  }
-
-  Future<void> _printReceiptData(Map<String, dynamic> data) async {
-    if (printerBusy) {
-      await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
-      return;
-    }
-    printerBusy = true;
-    try {
-      if (!await _ensurePrinterConnected()) {
-        await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
-        return;
-      }
-      final storeName = (data['storeName'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
-      final meta = (data['meta'] as List? ?? []).map((e) => e.toString()).toList();
-      final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
-      String itemValue(Map<String,dynamic> item, int index) { final values = (item['values'] as List?) ?? []; return index < values.length ? values[index].toString() : ''; }
-      final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
-      final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
-      final logoUrl = (data['logoUrl'] ?? '').toString();
-      // Thermal receipt par sirf approved FNS logo asset use hoga; remote/alternate logo nahi.
-      final Uint8List logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
-      var lineCount = totals.length + ((footer.length / 36).ceil());
-      for (final line in meta) { lineCount += (line.length / 34).ceil().clamp(1, 3).toInt(); }
-      for (final item in items) { lineCount += 3 + ((item['name'] ?? '').toString().length / 32).ceil(); }
-      final pageHeight = (55 + lineCount * 4.5 + items.length * 4.0).clamp(120, 3000).toDouble();
-      final pdf = pw.Document();
-      pdf.addPage(pw.Page(
-        pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
-        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 44 * PdfPageFormat.mm, height: 27 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
-          pw.Divider(),
-          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 6)),
-          pw.Divider(),
-          pw.TableHelper.fromTextArray(
-            headers: ['S.NO','PRODUCT','QTY','T.P.','DISCOUNT','TOTAL'],
-            data: [
-              for (var i = 0; i < items.length; i++)
-                [
-                  '${i + 1}',
-                  (items[i]['name'] ?? 'Item').toString(),
-                  itemValue(items[i], 0),
-                  itemValue(items[i], 2),
-                  itemValue(items[i], 4),
-                  itemValue(items[i], 5),
-                ],
-            ],
-            border: pw.TableBorder.all(width: 0.45),
-            headerStyle: pw.TextStyle(fontSize: 6.2, fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 6.2),
-            columnWidths: {
-              0: const pw.FlexColumnWidth(8),
-              1: const pw.FlexColumnWidth(34),
-              2: const pw.FlexColumnWidth(9),
-              3: const pw.FlexColumnWidth(15),
-              4: const pw.FlexColumnWidth(16),
-              5: const pw.FlexColumnWidth(18),
-            },
-            cellAlignment: pw.Alignment.center,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 2),
-          ),
-          pw.Divider(),
-          for (final line in totals) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
-          pw.SizedBox(height: 4),
-          pw.Center(child: pw.Text(footer, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold))),
-        ]),
-      ));
-      final pdfBytes = await pdf.save();
-      final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
-      final generator = Generator(PaperSize.mm80, profile);
-      final bytes = <int>[]..addAll(generator.reset());
-      await for (final page in Printing.raster(pdfBytes, dpi: 203)) {
-        final decoded = img.decodePng(await page.toPng());
-        if (decoded == null) continue;
-        var minX = decoded.width, minY = decoded.height, maxX = -1, maxY = -1;
-        for (var y = 0; y < decoded.height; y += 2) {
-          for (var x = 0; x < decoded.width; x += 2) {
-            final p = decoded.getPixel(x, y);
-            if (p.r < 238 || p.g < 238 || p.b < 238) {
-              if (x < minX) minX = x; if (x > maxX) maxX = x;
-              if (y < minY) minY = y; if (y > maxY) maxY = y;
-            }
-          }
-        }
-        if (maxX < minX || maxY < minY) continue;
-        minX = (minX - 8).clamp(0, decoded.width - 1).toInt();
-        minY = (minY - 8).clamp(0, decoded.height - 1).toInt();
-        maxX = (maxX + 8).clamp(0, decoded.width - 1).toInt();
-        maxY = (maxY + 8).clamp(0, decoded.height - 1).toInt();
-        final crop = img.copyCrop(decoded, x: minX, y: minY, width: maxX-minX+1, height: maxY-minY+1);
-        for (var y=0;y<crop.height;y++) { for (var x=0;x<crop.width;x++) {
-          final p=crop.getPixel(x,y); final lum=(p.r*299+p.g*587+p.b*114)~/1000;
-          final v=lum<220?0:255; crop.setPixelRgb(x,y,v,v,v);
-        }}
-        final thermal = img.copyResize(crop,width:576,interpolation:img.Interpolation.average);
-        bytes.addAll(List<int>.from(generator.image(thermal,align:PosAlign.center)));
-      }
-      bytes.addAll(generator.feed(0));
-      var sentOk=true;
-      for(var offset=0;offset<bytes.length;offset+=2048){
-        final packetEnd=(offset+2048<bytes.length)?offset+2048:bytes.length;
-        final ok=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,packetEnd))).timeout(const Duration(seconds:15),onTimeout:()=>false);
-        if(!ok){sentOk=false;break;}
-        await Future.delayed(const Duration(milliseconds:25));
-      }
-      await _sendToPage({'connected':sentOk,'busy':false,'message':sentOk?'Final thermal bill printer ko send ho gaya.':'Bill ka data printer tak poora send nahi hua.'});
-    } finally {
-      printerBusy = false;
-    }
   }
 
   Future<void> _handlePrinterMessage(JavaScriptMessage message) async {
@@ -383,8 +278,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'captureError') {
         await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt capture nahi hui: ' + (data['message'] ?? 'Unknown error').toString()});
-      } else if (action == 'printReceiptData') {
-        await _printReceiptData(data);
       } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
