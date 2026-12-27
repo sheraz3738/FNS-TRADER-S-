@@ -541,7 +541,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
-    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; final lineTax=0; return {'productId':e.key,'name':e.value['name'],'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -574,31 +574,26 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: $businessPhone'),
           pw.Divider(), pw.Text('Bill Number: $invNo'), pw.Text('Date: ${now.toString().substring(0,10)}'), pw.Text('Time: ${now.toString().substring(11,16)}'),
           pw.Text('Customer Name: ${customer.text}'), pw.Text('Address: ${address.text}'), pw.Text('Phone: ${phone.text}'), pw.SizedBox(height: 8),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-            for (final item in items) pw.Container(
-              margin: const pw.EdgeInsets.only(bottom: 5),
-              decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.8)),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
-                pw.TableHelper.fromTextArray(
-                  headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
-                  data: [[
-                    '${item['qty']}',
-                    'Rs. ${item['retailPrice'] ?? item['price']}',
-                    'Rs. ${item['price']}',
-                    'Rs. ${item['taxAmount'] ?? item['tax'] ?? 0}',
-                    '${((item['price'] as num) > 0 ? ((item['itemDiscount'] as num) * 100 / (item['price'] as num)) : 0).toStringAsFixed(1)}%',
-                    'Rs. ${item['amount']}',
-                  ]],
-                  border: pw.TableBorder.all(width: 0.6),
-                  headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
-                  cellStyle: const pw.TextStyle(fontSize: 8),
-                  cellAlignment: pw.Alignment.center,
-                  cellPadding: const pw.EdgeInsets.all(3),
-                ),
-              ]),
-            ),
-          ]),
+          pw.TableHelper.fromTextArray(
+            headers: ['S.No','Products','Qty','Retail','T.P','Disc%','Total'],
+            data: [
+              for (var i = 0; i < items.length; i++)
+                [
+                  '${i + 1}',
+                  cleanFNSInvoiceItemName(items[i]['name']),
+                  '${items[i]['qty']}',
+                  'Rs. ${items[i]['retailPrice'] ?? items[i]['price']}',
+                  'Rs. ${items[i]['price']}',
+                  '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['amount']}',
+                ],
+            ],
+            border: pw.TableBorder.all(width: 0.6),
+            headerStyle: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 7),
+            cellAlignment: pw.Alignment.center,
+            cellPadding: const pw.EdgeInsets.all(3),
+          ),
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('# OF ITEMS: ${items.length}'),
             pw.Text('TOTAL: Rs. $finalTotal'),
@@ -688,10 +683,24 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Text('Phone: ${invoice['phone'] ?? ''}'),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
-            headers: ['S.No','Item Name','Qty','Discount','Rate','After Disc.','Amount'],
-            data: [for (var i=0; i<items.length; i++) ['(${i+1})','(${cleanFNSInvoiceItemName(items[i]['name'])})','(${items[i]['qty']})','(Rs. ${items[i]['itemDiscount']})','(Rs. ${items[i]['price']})','(Rs. ${(items[i]['price'] as int)-(items[i]['itemDiscount'] as int)})','(Rs. ${items[i]['amount']})']],
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headers: ['S.No','Products','Qty','Retail','T.P','Disc%','Total'],
+            data: [
+              for (var i = 0; i < items.length; i++)
+                [
+                  '${i + 1}',
+                  cleanFNSInvoiceItemName(items[i]['name']),
+                  '${items[i]['qty']}',
+                  'Rs. ${items[i]['retailPrice']}',
+                  'Rs. ${items[i]['price']}',
+                  '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['amount']}',
+                ],
+            ],
+            border: pw.TableBorder.all(width: 0.6),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 7),
+            cellStyle: const pw.TextStyle(fontSize: 7),
+            cellAlignment: pw.Alignment.center,
+            cellPadding: const pw.EdgeInsets.all(3),
           ),
           pw.SizedBox(height: 8),
           pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(
@@ -839,7 +848,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       onPressed: () => setState(() => cart.update(
                         d.id,
                         (v) => {...v, 'qty': (v['qty'] as int) + 1},
-                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'qty': 1},
+                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'qty': 1},
                       )),
                     ),
                     IconButton(
