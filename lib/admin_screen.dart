@@ -423,28 +423,30 @@ class _AdminScreenState extends State<AdminScreen> {
           if (customerAddress.trim().isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 6)),
           pw.SizedBox(height: 2),
           pw.TableHelper.fromTextArray(
-            headers: ['S.NO','PRODUCT','QTY','T.P.','DISCOUNT','TOTAL'],
+            headers: ['S.No','Products','Qty','Retail','T.P','Disc%','Total'],
             data: [
               for (var i = 0; i < items.length; i++)
                 [
                   '${i + 1}',
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty'] ?? 0}',
-                  '${items[i]['price'] ?? 0}',
-                  '${items[i]['itemDiscount'] ?? 0}',
-                  '${items[i]['amount'] ?? 0}',
+                  'Rs. ${items[i]['retailPrice'] ?? items[i]['price'] ?? 0}',
+                  'Rs. ${items[i]['price'] ?? 0}',
+                  '${((items[i]['price'] is num && (items[i]['price'] as num) > 0) ? (((items[i]['itemDiscount'] ?? 0) as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['amount'] ?? 0}',
                 ],
             ],
             border: pw.TableBorder.all(width: 0.45),
-            headerStyle: pw.TextStyle(fontSize: 6.2, fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 6.2),
+            headerStyle: pw.TextStyle(fontSize: 5.6, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 5.6),
             columnWidths: {
-              0: const pw.FlexColumnWidth(8),
-              1: const pw.FlexColumnWidth(34),
-              2: const pw.FlexColumnWidth(9),
-              3: const pw.FlexColumnWidth(15),
-              4: const pw.FlexColumnWidth(16),
-              5: const pw.FlexColumnWidth(18),
+              0: const pw.FlexColumnWidth(7),
+              1: const pw.FlexColumnWidth(25),
+              2: const pw.FlexColumnWidth(8),
+              3: const pw.FlexColumnWidth(14),
+              4: const pw.FlexColumnWidth(14),
+              5: const pw.FlexColumnWidth(10),
+              6: const pw.FlexColumnWidth(22),
             },
             cellAlignment: pw.Alignment.center,
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 2),
@@ -601,7 +603,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('TOTAL BALANCE: Rs. $finalTotal'),
             pw.Text('CASH RECEIVED: Rs. 0'),
             pw.Text('NET BALANCE: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
-          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check goods & expiry date.')), pw.Center(child:pw.Text('No responsibility after delivery.')), pw.SizedBox(height:5), pw.Center(child:pw.Text('THANKS',style:pw.TextStyle(fontWeight:pw.FontWeight.bold))), pw.SizedBox(height:3), pw.Center(child:pw.Text('WE BELIEVE IN TRUTH IN BUSINESS',style:pw.TextStyle(fontSize:8,color:PdfColors.green))),
+          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
         ])));
       final invoicePdfBytes = await doc.save();
       var printSucceeded = false;
