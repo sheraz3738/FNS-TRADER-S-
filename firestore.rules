@@ -69,11 +69,6 @@ service cloud.firestore {
         && collectionName in ['products', 'sales', 'purchases', 'expenses', 'settings', 'customers', 'ledger', 'payments'];
     }
 
-    // Admin-only customer ledger payment records; POS ledger remains in the user's workspace.
-    match /admin_ledger_payments/{paymentId} {
-      allow read, write: if isFnsAdmin();
-    }
-
     // Deny everything not explicitly allowed above.
     match /{document=**} {
       allow read, write: if false;
