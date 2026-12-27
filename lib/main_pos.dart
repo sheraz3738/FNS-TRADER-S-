@@ -234,16 +234,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
       final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
       final logoUrl = (data['logoUrl'] ?? '').toString();
-      Uint8List logoBytes;
-      try {
-        if (logoUrl.startsWith('http://') || logoUrl.startsWith('https://')) {
-          logoBytes = (await NetworkAssetBundle(Uri.parse(logoUrl)).load(logoUrl)).buffer.asUint8List();
-        } else {
-          logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
-        }
-      } catch (_) {
-        logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
-      }
+      // Thermal receipt par sirf approved FNS logo asset use hoga; remote/alternate logo nahi.
+      final Uint8List logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
       var lineCount = totals.length + ((footer.length / 36).ceil());
       for (final line in meta) { lineCount += (line.length / 34).ceil().clamp(1, 3).toInt(); }
       for (final item in items) { lineCount += 3 + ((item['name'] ?? '').toString().length / 32).ceil(); }
@@ -252,7 +244,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 27 * PdfPageFormat.mm, height: 17 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 32 * PdfPageFormat.mm, height: 20 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
           pw.Divider(),
           for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 6)),
