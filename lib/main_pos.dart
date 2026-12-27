@@ -412,13 +412,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final thermalWidth = 76 * PdfPageFormat.mm;
           final contentWidth = 70 * PdfPageFormat.mm;
           final imageHeight = contentWidth * receiptImage.height / receiptImage.width;
-          final requiredPageHeight = imageHeight + (24 * PdfPageFormat.mm);
+          final requiredPageHeight = imageHeight + (4 * PdfPageFormat.mm);
           final pageHeight = requiredPageHeight;
           pdfDoc.addPage(pw.Page(
             pageFormat: PdfPageFormat(thermalWidth, pageHeight, marginAll: 0),
             margin: pw.EdgeInsets.zero,
             build: (_) => pw.Padding(
-              padding: pw.EdgeInsets.only(top: 12 * PdfPageFormat.mm),
+              padding: pw.EdgeInsets.zero,
               child: pw.Align(
                 alignment: pw.Alignment.topCenter,
                 child: pw.Image(pw.MemoryImage(receiptImageBytes), width: contentWidth, height: imageHeight, fit: pw.BoxFit.fill),
@@ -472,10 +472,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
               }
             }
           }
-          bytes.addAll(generator.feed(2));
+          bytes.addAll(generator.feed(0));
           var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 1024) {
-            final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
+          for (var offset = 0; offset < bytes.length; offset += 2048) {
+            final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
             final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 15), onTimeout: () => false);
             if (!sent) { ok = false; break; }
             await Future.delayed(const Duration(milliseconds: 10));
