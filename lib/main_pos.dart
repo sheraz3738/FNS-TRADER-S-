@@ -265,12 +265,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                   '(${itemValue(item, 5)})',
                 ]],
                 border: pw.TableBorder.all(width: 0.4),
-                headerStyle: pw.TextStyle(fontSize: 3.4, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 3.7),
+                headerStyle: pw.TextStyle(fontSize: 5.0, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 5.0),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(28), 1: const pw.FlexColumnWidth(7),
-                  2: const pw.FlexColumnWidth(16), 3: const pw.FlexColumnWidth(11),
-                  4: const pw.FlexColumnWidth(15), 5: const pw.FlexColumnWidth(23),
+                  0: const pw.FlexColumnWidth(25), 1: const pw.FlexColumnWidth(8),
+                  2: const pw.FlexColumnWidth(17), 3: const pw.FlexColumnWidth(11),
+                  4: const pw.FlexColumnWidth(16), 5: const pw.FlexColumnWidth(23),
                 },
                 cellAlignment: pw.Alignment.center,
                 cellPadding: const pw.EdgeInsets.all(0.8),
@@ -315,8 +315,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       }
       bytes.addAll(generator.feed(1));
       var sentOk=true;
-      for(var offset=0;offset<bytes.length;offset+=1024){
-        final packetEnd=(offset+1024<bytes.length)?offset+1024:bytes.length;
+      for(var offset=0;offset<bytes.length;offset+=2048){
+        final packetEnd=(offset+2048<bytes.length)?offset+2048:bytes.length;
         final ok=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,packetEnd))).timeout(const Duration(seconds:15),onTimeout:()=>false);
         if(!ok){sentOk=false;break;}
         await Future.delayed(const Duration(milliseconds:25));
@@ -478,7 +478,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
             final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 15), onTimeout: () => false);
             if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 25));
+            await Future.delayed(const Duration(milliseconds: 10));
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
