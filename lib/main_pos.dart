@@ -247,35 +247,35 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       var lineCount = totals.length + ((footer.length / 36).ceil());
       for (final line in meta) { lineCount += (line.length / 34).ceil().clamp(1, 3).toInt(); }
       for (final item in items) { lineCount += 3 + ((item['name'] ?? '').toString().length / 32).ceil(); }
-      final pageHeight = (48 + lineCount * 4.0 + items.length * 3.0).clamp(100, 700).toDouble();
+      final pageHeight = (55 + lineCount * 4.5 + items.length * 4.0).clamp(120, 3000).toDouble();
       final pdf = pw.Document();
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 29 * PdfPageFormat.mm, height: 19 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 27 * PdfPageFormat.mm, height: 17 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
           pw.Divider(),
-          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
+          for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 6)),
           pw.Divider(),
           for (final item in items) pw.Container(
             margin: const pw.EdgeInsets.only(bottom: 2),
             decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
               pw.Padding(padding: const pw.EdgeInsets.fromLTRB(2, 2, 2, 1),
-                child: pw.Text('(${(item['name'] ?? 'Item').toString()})', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
+                child: pw.Text((item['name'] ?? 'Item').toString(), style: pw.TextStyle(fontSize: 6.5, fontWeight: pw.FontWeight.bold))),
               pw.TableHelper.fromTextArray(
                 headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
                 data: [((item['values'] as List?) ?? []).map((v) => v.toString()).toList()],
                 border: pw.TableBorder.all(width: 0.4),
-                headerStyle: pw.TextStyle(fontSize: 5.8, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 6.2),
+                headerStyle: pw.TextStyle(fontSize: 4.4, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 4.8),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(9),
-                  1: const pw.FlexColumnWidth(18),
-                  2: const pw.FlexColumnWidth(16),
-                  3: const pw.FlexColumnWidth(12),
-                  4: const pw.FlexColumnWidth(16),
-                  5: const pw.FlexColumnWidth(29),
+                  0: const pw.FlexColumnWidth(8),
+                  1: const pw.FlexColumnWidth(16),
+                  2: const pw.FlexColumnWidth(14),
+                  3: const pw.FlexColumnWidth(10),
+                  4: const pw.FlexColumnWidth(14),
+                  5: const pw.FlexColumnWidth(22),
                 },
                 cellAlignment: pw.Alignment.center,
                 cellPadding: const pw.EdgeInsets.all(1),
@@ -285,7 +285,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           pw.Divider(),
           for (final line in totals) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
           pw.SizedBox(height: 4),
-          pw.Center(child: pw.Text(footer, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Text(footer, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold))),
         ]),
       ));
       final pdfBytes = await pdf.save();
@@ -320,11 +320,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       }
       bytes.addAll(generator.feed(1));
       var sentOk=true;
-      for(var offset=0;offset<bytes.length;offset+=512){
-        final packetEnd=(offset+512<bytes.length)?offset+512:bytes.length;
-        final ok=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,packetEnd))).timeout(const Duration(seconds:12),onTimeout:()=>false);
+      for(var offset=0;offset<bytes.length;offset+=1024){
+        final packetEnd=(offset+1024<bytes.length)?offset+1024:bytes.length;
+        final ok=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,packetEnd))).timeout(const Duration(seconds:15),onTimeout:()=>false);
         if(!ok){sentOk=false;break;}
-        await Future.delayed(const Duration(milliseconds:10));
+        await Future.delayed(const Duration(milliseconds:25));
       }
       await _sendToPage({'connected':sentOk,'busy':false,'message':sentOk?'Final thermal bill printer ko send ho gaya.':'Bill ka data printer tak poora send nahi hua.'});
     } finally {
@@ -479,11 +479,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           bytes.addAll(generator.feed(2));
           var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 512) {
-            final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 12), onTimeout: () => false);
+          for (var offset = 0; offset < bytes.length; offset += 1024) {
+            final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
+            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 15), onTimeout: () => false);
             if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 10));
+            await Future.delayed(const Duration(milliseconds: 25));
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
