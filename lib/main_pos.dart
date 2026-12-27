@@ -213,11 +213,12 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
     });
    }
    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-   // Render invoice at A4 printable width, then convert that artwork to the 80mm PDF.
+   // Reflow invoice content at thermal printable width before raster capture.
+   // Do not shrink a full A4 screenshot onto 80mm paper.
    host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-20000px;top:0;width:186mm;padding:0;margin:0;background:#fff;z-index:-1;display:block';
+   host.style.cssText='position:fixed;left:-20000px;top:0;width:70mm;padding:0;margin:0;background:#fff;z-index:-1;display:block';
    const page=source.cloneNode(true);
-   page.style.cssText='width:100%;max-width:none;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
+   page.style.cssText='width:70mm!important;max-width:70mm!important;min-width:0!important;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
    host.appendChild(page);document.body.appendChild(host);
    await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
