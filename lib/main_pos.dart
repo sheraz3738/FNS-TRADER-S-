@@ -231,6 +231,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final storeName = (data['storeName'] ?? "SHERAZ MEDICAL & GENERAL STORE").toString();
       final meta = (data['meta'] as List? ?? []).map((e) => e.toString()).toList();
       final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
+      String itemValue(Map<String,dynamic> item, int index) { final values = (item['values'] as List?) ?? []; return index < values.length ? values[index].toString() : ''; }
       final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
       final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
       final logoUrl = (data['logoUrl'] ?? '').toString();
@@ -257,11 +258,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                 headers: ['PRODUCT','QTY','1 PC RETAIL','T.P.','(DISCOUNT)','(TOTAL AMOUNT)'],
                 data: [[
                   (item['name'] ?? 'Item').toString(),
-                  (((item['values'] as List?) ?? []).elementAtOrNull(0) ?? '').toString(),
-                  (((item['values'] as List?) ?? []).elementAtOrNull(1) ?? '').toString(),
-                  (((item['values'] as List?) ?? []).elementAtOrNull(2) ?? '').toString(),
-                  '(${(((item['values'] as List?) ?? []).elementAtOrNull(4) ?? '').toString()})',
-                  '(${(((item['values'] as List?) ?? []).elementAtOrNull(5) ?? '').toString()})',
+                  itemValue(item, 0),
+                  itemValue(item, 1),
+                  itemValue(item, 2),
+                  '(${itemValue(item, 4)})',
+                  '(${itemValue(item, 5)})',
                 ]],
                 border: pw.TableBorder.all(width: 0.4),
                 headerStyle: pw.TextStyle(fontSize: 3.4, fontWeight: pw.FontWeight.bold),
