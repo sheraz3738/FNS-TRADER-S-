@@ -245,37 +245,37 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       pdf.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, pageHeight * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 32 * PdfPageFormat.mm, height: 20 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 44 * PdfPageFormat.mm, height: 27 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(storeName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
           pw.Divider(),
           for (final line in meta) pw.Text(line, style: const pw.TextStyle(fontSize: 6)),
           pw.Divider(),
-          for (final item in items) pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 2),
-            decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              pw.TableHelper.fromTextArray(
-                headers: ['PRODUCT','QTY','1 PC RETAIL','T.P.','(DISCOUNT)','(TOTAL AMOUNT)'],
-                data: [[
-                  (item['name'] ?? 'Item').toString(),
-                  itemValue(item, 0),
-                  itemValue(item, 1),
-                  itemValue(item, 2),
-                  '(${itemValue(item, 4)})',
-                  '(${itemValue(item, 5)})',
-                ]],
-                border: pw.TableBorder.all(width: 0.4),
-                headerStyle: pw.TextStyle(fontSize: 5.0, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 5.0),
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(25), 1: const pw.FlexColumnWidth(8),
-                  2: const pw.FlexColumnWidth(17), 3: const pw.FlexColumnWidth(11),
-                  4: const pw.FlexColumnWidth(16), 5: const pw.FlexColumnWidth(23),
-                },
-                cellAlignment: pw.Alignment.center,
-                cellPadding: const pw.EdgeInsets.all(0.8),
-              ),
-            ]),
+          pw.TableHelper.fromTextArray(
+            headers: ['S.NO','PRODUCT','QTY','T.P.','DISCOUNT','TOTAL'],
+            data: [
+              for (var i = 0; i < items.length; i++)
+                [
+                  '${i + 1}',
+                  (items[i]['name'] ?? 'Item').toString(),
+                  itemValue(items[i], 0),
+                  itemValue(items[i], 2),
+                  itemValue(items[i], 4),
+                  itemValue(items[i], 5),
+                ],
+            ],
+            border: pw.TableBorder.all(width: 0.45),
+            headerStyle: pw.TextStyle(fontSize: 6.2, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 6.2),
+            columnWidths: {
+              0: const pw.FlexColumnWidth(8),
+              1: const pw.FlexColumnWidth(34),
+              2: const pw.FlexColumnWidth(9),
+              3: const pw.FlexColumnWidth(15),
+              4: const pw.FlexColumnWidth(16),
+              5: const pw.FlexColumnWidth(18),
+            },
+            cellAlignment: pw.Alignment.center,
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 2),
           ),
           pw.Divider(),
           for (final line in totals) pw.Text(line, style: const pw.TextStyle(fontSize: 7)),
@@ -313,7 +313,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final thermal = img.copyResize(crop,width:576,interpolation:img.Interpolation.average);
         bytes.addAll(List<int>.from(generator.image(thermal,align:PosAlign.center)));
       }
-      bytes.addAll(generator.feed(1));
+      bytes.addAll(generator.feed(0));
       var sentOk=true;
       for(var offset=0;offset<bytes.length;offset+=2048){
         final packetEnd=(offset+2048<bytes.length)?offset+2048:bytes.length;
