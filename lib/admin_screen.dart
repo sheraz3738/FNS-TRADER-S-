@@ -779,8 +779,8 @@ class _AdminScreenState extends State<AdminScreen> {
     final note=noteCtrl.text.trim(); amountCtrl.dispose(); noteCtrl.dispose();
     if(amount==null)return;
     try {
-      await FirebaseFirestore.instance.collection('admin_ledger_payments').add({
-        'customerName':name,'phone':phoneNumber,'amount':amount,'note':note,'createdAt':FieldValue.serverTimestamp(),
+      await FirebaseFirestore.instance.collection('invoices').add({
+        'recordType':'ledgerPayment','customerName':name,'phone':phoneNumber,'amount':amount,'note':note,'createdAt':FieldValue.serverTimestamp(),
       });
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Admin ledger payment save ho gayi.')));
     } catch(e) {if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Payment save nahi hui: $e')));}
@@ -788,45 +788,40 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Widget ledgerTab()=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
     stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).snapshots(),
-    builder:(context,invSnap){
-      if(invSnap.hasError)return Center(child:Text('Ledger error: ${invSnap.error}'));
-      if(!invSnap.hasData)return const Center(child:CircularProgressIndicator());
-      return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-        stream:FirebaseFirestore.instance.collection('admin_ledger_payments').orderBy('createdAt',descending:true).snapshots(),
-        builder:(context,paySnap){
-          if(paySnap.hasError)return Center(child:Text('Payment history error: ${paySnap.error}'));
-          if(!paySnap.hasData)return const Center(child:CircularProgressIndicator());
-          final map=<String,Map<String,dynamic>>{};
-          String key(String n,String p)=>p.trim().isNotEmpty?'phone:${p.trim()}':'name:${n.trim().toLowerCase()}';
-          void addCustomer(String n,String p)=>map.putIfAbsent(key(n,p),()=>{'name':n,'phone':p,'sales':0.0,'paid':0.0,'bills':0,'payments':0});
-          for(final doc in invSnap.data!.docs){
-            final d=doc.data();final n=(d['customerName']??'').toString();final p=(d['phone']??'').toString();
-            if(n.trim().isEmpty&&p.trim().isEmpty)continue;
-            addCustomer(n,p);final c=map[key(n,p)]!;
-            c['sales']=(c['sales'] as double)+((d['total']??0) as num).toDouble();c['bills']=(c['bills'] as int)+1;
-          }
-          for(final doc in paySnap.data!.docs){
-            final d=doc.data();final n=(d['customerName']??'Customer').toString();final p=(d['phone']??'').toString();
-            addCustomer(n,p);final c=map[key(n,p)]!;
-            c['paid']=(c['paid'] as double)+((d['amount']??0) as num).toDouble();c['payments']=(c['payments'] as int)+1;
-          }
-          final rows=map.values.toList()..sort((x,y)=>(x['name'] as String).compareTo(y['name'] as String));
-          return Column(children:[
-            const Padding(padding:EdgeInsets.all(12),child:Text('ADMIN CUSTOMER LEDGER — Admin invoices aur payments only',style:TextStyle(fontWeight:FontWeight.bold))),
-            Expanded(child:rows.isEmpty?const Center(child:Text('Abhi Admin ledger khali hai.')):ListView.builder(
-              padding:const EdgeInsets.all(10),itemCount:rows.length,itemBuilder:(context,i){
-                final c=rows[i];final sales=c['sales'] as double;final paid=c['paid'] as double;final due=sales-paid;
-                return Card(child:ListTile(isThreeLine:true,
-                  title:Text(c['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
-                  subtitle:Text('Phone: ${c['phone']}\nBills: ${c['bills']} | Payments: ${c['payments']}\nSales: Rs. ${sales.toStringAsFixed(0)} | Received: Rs. ${paid.toStringAsFixed(0)}'),
-                  trailing:SizedBox(width:112,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                    Text('Due Rs. ${due.toStringAsFixed(0)}',style:TextStyle(fontWeight:FontWeight.bold,color:due>0?Colors.red:Colors.green)),
-                    TextButton(onPressed:()=>_receiveAdminLedgerPayment(c['name'].toString(),c['phone'].toString()),child:const Text('Receive')),
-                  ])),
-                ));
-              })),
-          ]);
-        });
+    builder:(context,snap){
+      if(snap.hasError)return Center(child:Text('Ledger error: ${snap.error}'));
+      if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+      final map=<String,Map<String,dynamic>>{};
+      String key(String n,String p)=>p.trim().isNotEmpty?'phone:${p.trim()}':'name:${n.trim().toLowerCase()}';
+      void addCustomer(String n,String p)=>map.putIfAbsent(key(n,p),()=>{'name':n,'phone':p,'sales':0.0,'paid':0.0,'bills':0,'payments':0});
+      for(final doc in snap.data!.docs){
+        final d=doc.data();final n=(d['customerName']??'').toString();final p=(d['phone']??'').toString();
+        if(n.trim().isEmpty&&p.trim().isEmpty)continue;
+        addCustomer(n,p);final c=map[key(n,p)]!;
+        if(d['recordType']=='ledgerPayment'){
+          c['paid']=(c['paid'] as double)+((d['amount']??0) as num).toDouble();
+          c['payments']=(c['payments'] as int)+1;
+        }else{
+          c['sales']=(c['sales'] as double)+((d['total']??0) as num).toDouble();
+          c['bills']=(c['bills'] as int)+1;
+        }
+      }
+      final rows=map.values.toList()..sort((x,y)=>(x['name'] as String).compareTo(y['name'] as String));
+      return Column(children:[
+        const Padding(padding:EdgeInsets.all(12),child:Text('ADMIN CUSTOMER LEDGER — Admin invoices aur payments only',style:TextStyle(fontWeight:FontWeight.bold))),
+        Expanded(child:rows.isEmpty?const Center(child:Text('Abhi Admin ledger khali hai.')):ListView.builder(
+          padding:const EdgeInsets.all(10),itemCount:rows.length,itemBuilder:(context,i){
+            final c=rows[i];final sales=c['sales'] as double;final paid=c['paid'] as double;final due=sales-paid;
+            return Card(child:ListTile(isThreeLine:true,
+              title:Text(c['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+              subtitle:Text('Phone: ${c['phone']}\nBills: ${c['bills']} | Payments: ${c['payments']}\nSales: Rs. ${sales.toStringAsFixed(0)} | Received: Rs. ${paid.toStringAsFixed(0)}'),
+              trailing:SizedBox(width:112,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                Text('Due Rs. ${due.toStringAsFixed(0)}',style:TextStyle(fontWeight:FontWeight.bold,color:due>0?Colors.red:Colors.green)),
+                TextButton(onPressed:()=>_receiveAdminLedgerPayment(c['name'].toString(),c['phone'].toString()),child:const Text('Receive')),
+              ])),
+            ));
+          })),
+      ]);
     });
 
   Widget invoicesTab()=>StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
@@ -834,7 +829,7 @@ class _AdminScreenState extends State<AdminScreen> {
     builder:(context,snap){
       if(snap.hasError)return Center(child:Text('Invoice history error: ${snap.error}'));
       if(!snap.hasData)return const Center(child:CircularProgressIndicator());
-      final docs=snap.data!.docs;
+      final docs=snap.data!.docs.where((d)=>d.data()['recordType']!='ledgerPayment').toList();
       if(docs.isEmpty)return const Center(child:Text('Abhi koi saved invoice nahi.'));
       return ListView.builder(padding:const EdgeInsets.all(12),itemCount:docs.length,itemBuilder:(context,index){
         final d=docs[index];final data=d.data();final stamp=data['createdAt'];
