@@ -409,7 +409,7 @@ class _AdminScreenState extends State<AdminScreen> {
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, estimatedHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 32 * PdfPageFormat.mm, height: 20 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 44 * PdfPageFormat.mm, height: 27 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8))),
           if (legalName.trim().isNotEmpty) pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
           if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
@@ -421,32 +421,32 @@ class _AdminScreenState extends State<AdminScreen> {
           if (customerPhone.trim().isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 6)),
           if (customerAddress.trim().isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 6)),
           pw.SizedBox(height: 2),
-          for (final item in items) pw.Container(
-            margin: const pw.EdgeInsets.only(bottom: 2),
-            decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              pw.TableHelper.fromTextArray(
-                headers: ['PRODUCT','QTY','1 PC RETAIL','T.P.','(DISCOUNT)','(TOTAL AMOUNT)'],
-                data: [[
-                  cleanFNSInvoiceItemName(item['name']),
-                  '${item['qty'] ?? 0}',
-                  'Rs.${item['retailPrice'] ?? item['price'] ?? 0}',
-                  'Rs.${item['price'] ?? 0}',
-                  '(Rs.${item['itemDiscount'] ?? 0})',
-                  '(Rs.${item['amount'] ?? 0})',
-                ]],
-                border: pw.TableBorder.all(width: 0.35),
-                headerStyle: pw.TextStyle(fontSize: 5.0, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 5.0),
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(25), 1: const pw.FlexColumnWidth(8),
-                  2: const pw.FlexColumnWidth(17), 3: const pw.FlexColumnWidth(11),
-                  4: const pw.FlexColumnWidth(16), 5: const pw.FlexColumnWidth(23),
-                },
-                cellAlignment: pw.Alignment.center,
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 0.3, vertical: 1.2),
-              ),
-            ]),
+          pw.TableHelper.fromTextArray(
+            headers: ['S.NO','PRODUCT','QTY','T.P.','DISCOUNT','TOTAL'],
+            data: [
+              for (var i = 0; i < items.length; i++)
+                [
+                  '${i + 1}',
+                  cleanFNSInvoiceItemName(items[i]['name']),
+                  '${items[i]['qty'] ?? 0}',
+                  '${items[i]['price'] ?? 0}',
+                  '${items[i]['itemDiscount'] ?? 0}',
+                  '${items[i]['amount'] ?? 0}',
+                ],
+            ],
+            border: pw.TableBorder.all(width: 0.45),
+            headerStyle: pw.TextStyle(fontSize: 6.2, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 6.2),
+            columnWidths: {
+              0: const pw.FlexColumnWidth(8),
+              1: const pw.FlexColumnWidth(34),
+              2: const pw.FlexColumnWidth(9),
+              3: const pw.FlexColumnWidth(15),
+              4: const pw.FlexColumnWidth(16),
+              5: const pw.FlexColumnWidth(18),
+            },
+            cellAlignment: pw.Alignment.center,
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 2),
           ),
           pw.Divider(),
           pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
@@ -505,7 +505,7 @@ class _AdminScreenState extends State<AdminScreen> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thermal receipt render nahi hui.')));
         return false;
       }
-      bytes.addAll(generator.feed(1));
+      bytes.addAll(generator.feed(0));
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 2048) {
         final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
