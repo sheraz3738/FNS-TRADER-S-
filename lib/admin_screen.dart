@@ -425,28 +425,26 @@ class _AdminScreenState extends State<AdminScreen> {
             margin: const pw.EdgeInsets.only(bottom: 2),
             decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-              pw.Padding(padding: const pw.EdgeInsets.fromLTRB(2, 2, 2, 1),
-                child: pw.Text(cleanFNSInvoiceItemName(item['name']), style: pw.TextStyle(fontSize: 6.5, fontWeight: pw.FontWeight.bold))),
               pw.TableHelper.fromTextArray(
-                headers: ['QTY','RETAIL','RATE','TAX','DISC.%','AMOUNT'],
+                headers: ['PRODUCT','QTY','1 PC RETAIL','T.P.','(DISCOUNT)','(TOTAL AMOUNT)'],
                 data: [[
+                  cleanFNSInvoiceItemName(item['name']),
                   '${item['qty'] ?? 0}',
                   'Rs.${item['retailPrice'] ?? item['price'] ?? 0}',
                   'Rs.${item['price'] ?? 0}',
-                  'Rs.${item['taxAmount'] ?? item['tax'] ?? 0}',
-                  '${((item['price'] is num && (item['price'] as num) > 0) ? (((item['itemDiscount'] ?? 0) as num) * 100 / (item['price'] as num)) : 0).toStringAsFixed(1)}%',
-                  'Rs.${item['amount'] ?? 0}',
+                  '(Rs.${item['itemDiscount'] ?? 0})',
+                  '(Rs.${item['amount'] ?? 0})',
                 ]],
                 border: pw.TableBorder.all(width: 0.35),
-                headerStyle: pw.TextStyle(fontSize: 4.4, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 4.8),
+                headerStyle: pw.TextStyle(fontSize: 3.4, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 3.7),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(8), 1: const pw.FlexColumnWidth(16),
-                  2: const pw.FlexColumnWidth(14), 3: const pw.FlexColumnWidth(10),
-                  4: const pw.FlexColumnWidth(14), 5: const pw.FlexColumnWidth(22),
+                  0: const pw.FlexColumnWidth(28), 1: const pw.FlexColumnWidth(7),
+                  2: const pw.FlexColumnWidth(16), 3: const pw.FlexColumnWidth(11),
+                  4: const pw.FlexColumnWidth(15), 5: const pw.FlexColumnWidth(23),
                 },
                 cellAlignment: pw.Alignment.center,
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 0.5, vertical: 1.5),
+                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 0.3, vertical: 1.2),
               ),
             ]),
           ),
@@ -656,7 +654,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
         final amount = (m['amount'] ?? qty * (rate - disc)) as num;
         final taxShare = (m['taxAmount'] ?? 0) as num;
-        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
+        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
       }).toList();
       final subtotalValue = (invoice['subtotal'] ?? 0) as num;
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
