@@ -209,7 +209,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   const totals=Array.from(root.querySelectorAll('.receipt-total > div,.receipt-total > b')).map(el=>el.innerText.trim()).filter(Boolean);
   const storeName=root.querySelector('.receipt-head h2')?.innerText?.trim()||'FNS TRADERS';
   const footer=root.querySelector('.receipt-foot')?.innerText?.trim()||'Please check good and expiry date, no responsibility after delivery. Thanks.';
-  FnsPrinter.postMessage(JSON.stringify({action:'printReceiptData',storeName:storeName,meta:meta,items:items,totals:totals,footer:footer}));
+  const logoUrl=root.querySelector('.receipt-head img')?.src||'';
+  FnsPrinter.postMessage(JSON.stringify({action:'printReceiptData',storeName:storeName,logoUrl:logoUrl,meta:meta,items:items,totals:totals,footer:footer}));
  };
 })();
 """;
@@ -232,7 +233,17 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final items = (data['items'] as List? ?? []).map((e) => Map<String,dynamic>.from(e as Map)).toList();
       final totals = (data['totals'] as List? ?? []).map((e) => e.toString()).toList();
       final footer = (data['footer'] ?? 'Please check good and expiry date, no responsibility after delivery. Thanks.').toString();
-      final logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
+      final logoUrl = (data['logoUrl'] ?? '').toString();
+      Uint8List logoBytes;
+      try {
+        if (logoUrl.startsWith('http://') || logoUrl.startsWith('https://')) {
+          logoBytes = (await NetworkAssetBundle(Uri.parse(logoUrl)).load(logoUrl)).buffer.asUint8List();
+        } else {
+          logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
+        }
+      } catch (_) {
+        logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List();
+      }
       var lineCount = totals.length + ((footer.length / 36).ceil());
       for (final line in meta) { lineCount += (line.length / 34).ceil().clamp(1, 3).toInt(); }
       for (final item in items) { lineCount += 3 + ((item['name'] ?? '').toString().length / 32).ceil(); }
@@ -258,6 +269,14 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
                 border: pw.TableBorder.all(width: 0.4),
                 headerStyle: pw.TextStyle(fontSize: 5.8, fontWeight: pw.FontWeight.bold),
                 cellStyle: const pw.TextStyle(fontSize: 6.2),
+                columnWidths: {
+                  0: const pw.FlexColumnWidth(9),
+                  1: const pw.FlexColumnWidth(18),
+                  2: const pw.FlexColumnWidth(16),
+                  3: const pw.FlexColumnWidth(12),
+                  4: const pw.FlexColumnWidth(16),
+                  5: const pw.FlexColumnWidth(29),
+                },
                 cellAlignment: pw.Alignment.center,
                 cellPadding: const pw.EdgeInsets.all(1),
               ),
@@ -299,7 +318,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final thermal = img.copyResize(crop,width:576,interpolation:img.Interpolation.average);
         bytes.addAll(List<int>.from(generator.image(thermal,align:PosAlign.center)));
       }
-      bytes.addAll(generator.feed(2));
+      bytes.addAll(generator.feed(1));
       var sentOk=true;
       for(var offset=0;offset<bytes.length;offset+=512){
         final packetEnd=(offset+512<bytes.length)?offset+512:bytes.length;
