@@ -436,12 +436,12 @@ class _AdminScreenState extends State<AdminScreen> {
                   '(Rs.${item['amount'] ?? 0})',
                 ]],
                 border: pw.TableBorder.all(width: 0.35),
-                headerStyle: pw.TextStyle(fontSize: 3.4, fontWeight: pw.FontWeight.bold),
-                cellStyle: const pw.TextStyle(fontSize: 3.7),
+                headerStyle: pw.TextStyle(fontSize: 5.0, fontWeight: pw.FontWeight.bold),
+                cellStyle: const pw.TextStyle(fontSize: 5.0),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(28), 1: const pw.FlexColumnWidth(7),
-                  2: const pw.FlexColumnWidth(16), 3: const pw.FlexColumnWidth(11),
-                  4: const pw.FlexColumnWidth(15), 5: const pw.FlexColumnWidth(23),
+                  0: const pw.FlexColumnWidth(25), 1: const pw.FlexColumnWidth(8),
+                  2: const pw.FlexColumnWidth(17), 3: const pw.FlexColumnWidth(11),
+                  4: const pw.FlexColumnWidth(16), 5: const pw.FlexColumnWidth(23),
                 },
                 cellAlignment: pw.Alignment.center,
                 cellPadding: const pw.EdgeInsets.symmetric(horizontal: 0.3, vertical: 1.2),
@@ -507,12 +507,12 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       bytes.addAll(generator.feed(1));
       var printed = true;
-      for (var offset = 0; offset < bytes.length; offset += 1024) {
-        final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
+      for (var offset = 0; offset < bytes.length; offset += 2048) {
+        final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
         final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd)))
             .timeout(const Duration(seconds: 15), onTimeout: () => false);
         if (!sent) { printed = false; break; }
-        await Future.delayed(const Duration(milliseconds: 25));
+        await Future.delayed(const Duration(milliseconds: 10));
       }
       if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
       return printed;
