@@ -56,7 +56,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       ..addJavaScriptChannel('FnsPrinter', onMessageReceived: _handlePrinterMessage)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) { if (mounted) setState(() { loading = true; error = null; }); },
-        onPageFinished: (_) async { if (mounted) setState(() => loading = false); await _installPrinterPanel(); await _restorePrinterConnection(); },
+        onPageFinished: (_) async { if (mounted) setState(() => loading = false); for (var attempt = 0; attempt < 6; attempt++) { await _installPrinterPanel(); final installed = await controller.runJavaScriptReturningResult("document.getElementById('nativePrinterPanel') !== null"); if (installed.toString() == 'true') break; await Future.delayed(const Duration(milliseconds: 500)); } await _restorePrinterConnection(); },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() { loading = false; error = e.description; });
         },
@@ -170,20 +170,24 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   Future<void> _installPrinterPanel() async {
     const script = r"""
 (function(){
- if(document.getElementById('nativePrinterPanel')) return;
- const section=document.getElementById('settings'); if(!section) return;
- const panel=document.createElement('div'); panel.id='nativePrinterPanel';
- panel.style.cssText='background:#fff;border:1px solid #e4ece7;border-radius:15px;padding:18px;margin:16px 0';
- panel.innerHTML='<h3 style="margin:0 0 10px;color:#17251f">Bluetooth Thermal Printer (80mm)</h3><p id="fnsPrinterStatus" style="color:#6d7c74;margin:0 0 12px">Printer abhi connect nahi hai.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft" id="fnsScanPrinter">Find Paired Printer</button><button class="primary" id="fnsTestPrinter" disabled>Test Print</button><button class="ghost" id="fnsDisconnectPrinter" disabled>Disconnect</button></div><div id="fnsPrinterList" style="margin-top:12px"></div><small style="display:block;color:#6d7c74;margin-top:10px">Pehle Android Settings → Bluetooth mein printer pair karein. Phir yahan Find Paired Printer dabayein.</small>';
- section.appendChild(panel);
+ const section=document.getElementById('settings');
+ if(!section) return false;
+ let panel=document.getElementById('nativePrinterPanel');
+ if(!panel){
+   panel=document.createElement('div');
+   panel.id='nativePrinterPanel';
+   panel.style.cssText='background:#fff;border:1px solid #dce8e1;border-radius:15px;padding:18px;margin:16px 0;display:block;position:relative;z-index:20';
+   section.appendChild(panel);
+ }
+ panel.innerHTML='<h3 style="margin:0 0 10px;color:#17251f">POS Bluetooth Printer Connection</h3><p id="fnsPrinterStatus" style="color:#6d7c74;margin:0 0 12px">Printer abhi connect nahi hai. Pehle Android Bluetooth settings mein printer pair karein.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="soft" id="fnsScanPrinter">Find Paired Printer</button><button type="button" class="primary" id="fnsTestPrinter" disabled>Test Print</button><button type="button" class="ghost" id="fnsDisconnectPrinter" disabled>Disconnect</button></div><div id="fnsPrinterList" style="margin-top:12px"></div><small style="display:block;color:#6d7c74;margin-top:10px">Printer ko Android Settings → Bluetooth mein pair karke yahan Find Paired Printer dabayein.</small>';
  if(!window.html2canvas&&!document.getElementById('fnsHtml2Canvas')){const captureScript=document.createElement('script');captureScript.id='fnsHtml2Canvas';captureScript.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';captureScript.async=true;document.head.appendChild(captureScript);}
- document.getElementById('fnsScanPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'list'}));
+ document.getElementById('fnsScanPrinter').onclick=()=>{document.getElementById('fnsPrinterStatus').textContent='Paired Bluetooth printers search ho rahe hain...';FnsPrinter.postMessage(JSON.stringify({action:'list'}));};
  document.getElementById('fnsTestPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'test'}));
  document.getElementById('fnsDisconnectPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'disconnect'}));
  window.fnsPrinterDevices=function(devices){
   const box=document.getElementById('fnsPrinterList'); if(!box)return; box.innerHTML='';
   if(!devices.length){box.textContent='Koi paired Bluetooth device nahi mila. Android Settings mein printer pair karein.';return;}
-  devices.forEach(function(d){const b=document.createElement('button');b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
+  devices.forEach(function(d){const b=document.createElement('button');b.type='button';b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
  };
  window.fnsPrinterResult=function(r){
   if(r.busy!==true) window.__fnsThermalPrintPending=false;
@@ -193,45 +197,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
- window.printBill=async function(format){
-  if(format!=='thermal' && format!=='a4'){window.print();return;}
-  if(window.__fnsThermalPrintPending)return;
-  window.__fnsThermalPrintPending=true;
-  const source=document.querySelector('#invoiceContent .receipt');
-  if(!source){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
-  let host=null;
-  try{
-   if(typeof window.html2canvas!=='function'){
-    let loader=document.getElementById('fnsHtml2Canvas');
-    if(!loader){loader=document.createElement('script');loader.id='fnsHtml2Canvas';loader.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';document.head.appendChild(loader);}
-    await new Promise((resolve,reject)=>{
-     if(typeof window.html2canvas==='function'){resolve();return;}
-     const timeout=setTimeout(()=>reject(new Error('Capture library load timeout')),15000);
-     loader.addEventListener('load',()=>{clearTimeout(timeout);resolve();},{once:true});
-     loader.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('Capture library load failed'));},{once:true});
-    });
-   }
-   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-   const isThermal=format==='thermal';
-   const targetWidth=isThermal?'72mm':'190mm';
-   host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-20000px;top:0;width:'+targetWidth+';padding:0;margin:0;background:#fff;z-index:-1;display:block';
-   const page=source.cloneNode(true);
-   page.style.cssText='width:'+targetWidth+'!important;max-width:'+targetWidth+'!important;min-width:0!important;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
-   host.appendChild(page);document.body.appendChild(host);
-   await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:isThermal?3:2,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0,windowWidth:isThermal?320:820});
-   const imageData=canvas.toDataURL('image/png').split(',')[1];
-   if(!imageData)throw new Error('Invoice image empty hai');
-   FnsPrinter.postMessage(JSON.stringify({action:isThermal?'printReceipt':'printA4Receipt',imageData:imageData}));
-  }catch(e){
-   window.__fnsThermalPrintPending=false;
-   alert((format==='thermal'?'Thermal':'A4')+' invoice print error: '+(e&&e.message?e.message:e));
-  }finally{
-   if(host&&host.parentNode)host.parentNode.removeChild(host);
-  }
- };
+ return true;
+})();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
   }
