@@ -197,6 +197,37 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
+ // Route the real invoice buttons to Android's native print bridge.
+ // The hosted POS printBill() originally called only window.print(), so a
+ // Bluetooth Classic printer never received an ESC/POS print request.
+ window.printBill = async function(format) {
+   const thermal = format === 'thermal';
+   if (thermal && window.__fnsThermalPrintPending) return;
+   const source = document.getElementById('invoiceContent');
+   if (!source) { alert('Invoice content nahi mila.'); return; }
+   if (thermal) window.__fnsThermalPrintPending = true;
+   const status = document.getElementById('fnsPrinterStatus');
+   if (status) status.textContent = thermal ? 'Bill 80mm thermal ke liye tayyar ho raha hai...' : 'A4 bill tayyar ho raha hai...';
+   let clone = null;
+   try {
+     let tries = 0;
+     while (!window.html2canvas && tries++ < 40) await new Promise(r => setTimeout(r, 150));
+     if (!window.html2canvas) throw new Error('Invoice capture library load nahi hui.');
+     clone = source.cloneNode(true);
+     clone.id = 'fnsPrintCapture';
+     clone.style.cssText = 'position:fixed;left:-10000px;top:0;width:'+(thermal?'72mm':'190mm')+';max-width:none;margin:0;padding:'+(thermal?'2mm':'0')+';background:#fff;color:#000;box-shadow:none;border:0;display:block;z-index:-1';
+     document.body.appendChild(clone);
+     const canvas = await window.html2canvas(clone, {scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:thermal?300:794});
+     const imageData = canvas.toDataURL('image/png').split(',')[1];
+     if (!imageData) throw new Error('Invoice image create nahi hui.');
+     FnsPrinter.postMessage(JSON.stringify({action:thermal?'printReceipt':'printA4Receipt',imageData:imageData}));
+   } catch (e) {
+     window.__fnsThermalPrintPending = false;
+     FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:String(e && e.message || e)}));
+   } finally {
+     if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+   }
+ };
  return true;
 })();
 """;
