@@ -473,10 +473,9 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
         ]),
       ));
-      // Use the exact same A4 invoice PDF for thermal output when supplied by checkout/reprint.
-      // The raster pipeline below trims all white page margins, converts it to 576-dot
-      // 80mm ESC/POS width, and sends only the occupied invoice area to the printer.
-      // The legacy narrow PDF remains only as a fallback for callers without an A4 source.
+      // Thermal output uses the full receipt data reflowed to 76mm, not a scaled-down A4 page.
+      // This keeps the seven requested columns and logo readable on 80mm ESC/POS printers.
+      // A4 PDF generation and A4 printing remain unchanged.
       final thermalPdfBytes = await thermalDoc.save();
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
