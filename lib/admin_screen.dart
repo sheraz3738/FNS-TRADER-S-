@@ -439,9 +439,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty'] ?? 0}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price'] ?? 0}',
-                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
-                  '${((items[i]['price'] is num && (items[i]['price'] as num) > 0) ? (((items[i]['itemDiscount'] ?? 0) as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
-                  'Rs. ${items[i]['amount'] ?? 0}',
+                  'Rs. ${items[i]['tpRate'] ?? 0}',
+                  '${((items[i]['discountPercent'] ?? 0) as num).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['billLineTotal'] ?? items[i]['amount'] ?? 0}',
                 ],
             ],
             border: pw.TableBorder.all(width: 0.45),
@@ -553,7 +553,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
-    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; final retail=((e.value['retailPrice'] ?? rate) as num).toDouble(); final tpPct=((e.value['tpPercent'] ?? 0) as num).toDouble().clamp(0,100); final extraPct=((e.value['discountPercent'] ?? 0) as num).toDouble().clamp(0,100); final tpRate=retail*(1-tpPct/100); final billLineTotal=tpRate*(1-extraPct/100)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':retail,'tpPercent':tpPct,'tpRate':tpRate,'discountPercent':extraPct,'billLineTotal':billLineTotal,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -595,9 +595,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price']}',
-                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
-                  '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
-                  'Rs. ${items[i]['amount']}',
+                  'Rs. ${items[i]['tpRate'] ?? 0}',
+                  '${((items[i]['discountPercent'] ?? 0) as num).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['billLineTotal'] ?? items[i]['amount']}',
                 ],
             ],
             border: pw.TableBorder.all(width: 0.6),
@@ -664,7 +664,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
         final amount = (m['amount'] ?? qty * (rate - disc)) as num;
         final taxShare = (m['taxAmount'] ?? 0) as num;
-        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'purchaseRate':((m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
+        final retail=((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toDouble(); final tpPct=((m['tpPercent'] ?? 0) as num).toDouble(); final tpRate=((m['tpRate'] ?? retail*(1-tpPct/100)) as num).toDouble(); final extraPct=((m['discountPercent'] ?? 0) as num).toDouble(); return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':retail,'tpPercent':tpPct,'tpRate':tpRate,'discountPercent':extraPct,'billLineTotal':((m['billLineTotal'] ?? tpRate*(1-extraPct/100)*qty) as num).toDouble(),'purchaseRate':((m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
       }).toList();
       final subtotalValue = (invoice['subtotal'] ?? 0) as num;
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
@@ -923,7 +923,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       onPressed: () => setState(() => cart.update(
                         d.id,
                         (v) => {...v, 'qty': (v['qty'] as int) + 1},
-                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['purchaseRetailPrice'] ?? p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
+                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['purchaseRetailPrice'] ?? p['retailPrice'] ?? p['price']) as num?)?.toDouble() ?? 0, 'tpPercent': ((p['purchaseTpPercent'] ?? 0) as num).toDouble(), 'discountPercent': ((p['purchaseDiscountPercent'] ?? 0) as num).toDouble(), 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
                       )),
                     ),
                     IconButton(
