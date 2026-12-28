@@ -692,6 +692,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
       final billDiscValue = (invoice['discount'] ?? 0) as num;
       final totalValue = (invoice['total'] ?? 0) as num;
+      final oldBalanceValue = ((invoice['oldBalance'] ?? 0) as num).toInt();
       final rawDate = invoice['createdAt'];
       final date = rawDate is Timestamp ? rawDate.toDate() : DateTime.now();
       final invNo = (invoice['invoiceNo'] ?? '-').toString();
@@ -725,9 +726,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice']}',
-                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
-                  '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
-                  'Rs. ${items[i]['amount']}',
+                  'Rs. ${items[i]['tpRate'] ?? 0}',
+                  '${((items[i]['discountPercent'] ?? 0) as num).toStringAsFixed(1)}%',
+                  'Rs. ${items[i]['billLineTotal'] ?? items[i]['amount']}',
                 ],
             ],
             border: pw.TableBorder.all(width: 0.6),
@@ -741,8 +742,10 @@ class _AdminScreenState extends State<AdminScreen> {
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text('TOTAL: Rs. ${totalValue.toInt()}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+              pw.Text('OLD BALANCE: Rs. $oldBalanceValue'),
+              pw.Text('TOTAL BALANCE: Rs. ${oldBalanceValue + totalValue.toInt()}'),
               pw.Text('Cash Received: Rs. ${invoice['paid'] ?? 0}'),
-              pw.Text('Balance: Rs. ${totalValue.toInt() - ((invoice['paid'] ?? 0) as num).toInt()}'),
+              pw.Text('NET BALANCE: Rs. ${oldBalanceValue + totalValue.toInt() - ((invoice['paid'] ?? 0) as num).toInt()}'),
             ],
           )),
           pw.SizedBox(height: 15),
@@ -766,6 +769,7 @@ class _AdminScreenState extends State<AdminScreen> {
           billSubtotal: subtotalValue.toInt(), itemDiscounts: itemDiscValue.toInt(),
           billDiscount: billDiscValue.toInt(), total: totalValue.toInt(),
           paid: ((invoice['paid'] ?? 0) as num).toInt(),
+          oldBalance: oldBalanceValue,
           customerName: (invoice['customerName'] ?? '').toString(),
           customerPhone: (invoice['phone'] ?? '').toString(),
           customerAddress: (invoice['address'] ?? '').toString(),
