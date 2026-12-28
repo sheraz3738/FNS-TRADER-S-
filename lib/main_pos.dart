@@ -355,6 +355,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             interpolation: img.Interpolation.average);
           bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           bytes.addAll(generator.feed(0));
+          // Cut exactly after the final rendered receipt line; unsupported cutters ignore this command.
+          bytes.addAll([0x1D, 0x56, 0x00]);
           var ok = true;
           for (var offset = 0; offset < bytes.length; offset += 2048) {
             final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
