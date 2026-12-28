@@ -946,7 +946,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       onPressed: () => setState(() => cart.update(
                         d.id,
                         (v) => {...v, 'qty': (v['qty'] as int) + 1},
-                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['purchaseRetailPrice'] ?? p['retailPrice'] ?? p['price']) as num?)?.toDouble() ?? 0, 'tpPercent': ((p['purchaseTpPercent'] ?? 0) as num).toDouble(), 'discountPercent': ((p['purchaseDiscountPercent'] ?? 0) as num).toDouble(), 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
+                        ifAbsent: () { final retail = ((p['purchaseRetailPrice'] ?? p['retailPrice'] ?? p['price'] ?? 0) as num).toDouble(); final savedTpAmount = ((p['purchaseTpAmount'] ?? p['tpAmount'] ?? 0) as num).toDouble(); final tpPercent = ((p['purchaseTpPercent'] ?? p['tpPercent'] ?? (retail > 0 ? savedTpAmount * 100 / retail : 0)) as num).toDouble().clamp(0, 100); return {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price'] ?? 0) as num).toInt(), 'retailPrice': retail, 'tpPercent': tpPercent, 'discountPercent': ((p['purchaseDiscountPercent'] ?? p['discountPercent'] ?? 0) as num).toDouble().clamp(0, 100), 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1}; },
                       )),
                     ),
                     IconButton(
