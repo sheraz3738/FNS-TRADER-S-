@@ -292,7 +292,45 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'captureError') {
         await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt capture nahi hui: ' + (data['message'] ?? 'Unknown error').toString()});
-      } else if (action == 'printReceipt') {
+      } else if (action == 'printA4Receipt') {
+        if (printerBusy) {
+          await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+          return;
+        }
+        printerBusy = true;
+        try {
+          final imageData = (data['imageData'] ?? '').toString();
+          if (imageData.isEmpty) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image data nahi mila.'});
+            return;
+          }
+          final imageBytes = base64Decode(imageData);
+          final invoiceImage = img.decodeImage(imageBytes);
+          if (invoiceImage == null) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image decode nahi hui.'});
+            return;
+          }
+          final document = pw.Document();
+          document.addPage(pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(10 * PdfPageFormat.mm),
+            build: (_) => pw.Center(
+              child: pw.Image(pw.MemoryImage(imageBytes), fit: pw.BoxFit.contain),
+            ),
+          ));
+          final printed = await Printing.layoutPdf(
+            name: 'FNS POS Invoice',
+            onLayout: (_) async => document.save(),
+          );
+          await _sendToPage({
+            'connected': printerConnected,
+            'busy': false,
+            'message': printed ? 'A4 bill Android print dialog ko bhej diya gaya.' : 'A4 print cancel kar di gayi.',
+          });
+        } finally {
+          printerBusy = false;
+        }
+} else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
