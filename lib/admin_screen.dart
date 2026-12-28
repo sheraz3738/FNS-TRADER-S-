@@ -921,7 +921,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       onPressed: () => setState(() => cart.update(
                         d.id,
                         (v) => {...v, 'qty': (v['qty'] as int) + 1},
-                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
+                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['purchaseRetailPrice'] ?? p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
                       )),
                     ),
                     IconButton(
