@@ -473,8 +473,11 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
         ]),
       ));
-      // Always use the purpose-built 76mm thermal layout. Never scale an A4 page down to receipt width.
-      final thermalPdfBytes = await thermalDoc.save();
+      // Use the exact same A4 invoice PDF for thermal output when supplied by checkout/reprint.
+      // The raster pipeline below trims all white page margins, converts it to 576-dot
+      // 80mm ESC/POS width, and sends only the occupied invoice area to the printer.
+      // The legacy narrow PDF remains only as a fallback for callers without an A4 source.
+      final thermalPdfBytes = a4PdfBytes ?? await thermalDoc.save();
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
