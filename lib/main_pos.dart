@@ -193,9 +193,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
- const oldPrintBill=window.printBill;
  window.printBill=async function(format){
-  if(format!=='thermal'){if(oldPrintBill)oldPrintBill(format);else window.print();return;}
+  if(format!=='thermal' && format!=='a4'){window.print();return;}
   if(window.__fnsThermalPrintPending)return;
   window.__fnsThermalPrintPending=true;
   const source=document.querySelector('#invoiceContent .receipt');
@@ -207,33 +206,32 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
     if(!loader){loader=document.createElement('script');loader.id='fnsHtml2Canvas';loader.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';document.head.appendChild(loader);}
     await new Promise((resolve,reject)=>{
      if(typeof window.html2canvas==='function'){resolve();return;}
-     const timeout=setTimeout(()=>reject(new Error('Capture library load timeout')),10000);
+     const timeout=setTimeout(()=>reject(new Error('Capture library load timeout')),15000);
      loader.addEventListener('load',()=>{clearTimeout(timeout);resolve();},{once:true});
      loader.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('Capture library load failed'));},{once:true});
     });
    }
    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-   // Reflow invoice content at thermal printable width before raster capture.
-   // Do not shrink a full A4 screenshot onto 80mm paper.
+   const isThermal=format==='thermal';
+   const targetWidth=isThermal?'72mm':'190mm';
    host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-20000px;top:0;width:72mm;padding:0;margin:0;background:#fff;z-index:-1;display:block';
+   host.style.cssText='position:fixed;left:-20000px;top:0;width:'+targetWidth+';padding:0;margin:0;background:#fff;z-index:-1;display:block';
    const page=source.cloneNode(true);
-   page.style.cssText='width:72mm!important;max-width:72mm!important;min-width:0!important;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
+   page.style.cssText='width:'+targetWidth+'!important;max-width:'+targetWidth+'!important;min-width:0!important;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
    host.appendChild(page);document.body.appendChild(host);
    await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:3,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
+   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:isThermal?3:2,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0,windowWidth:isThermal?320:820});
    const imageData=canvas.toDataURL('image/png').split(',')[1];
-   if(!imageData)throw new Error('A4 invoice image empty hai');
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData,sourceFormat:'A4'}));
+   if(!imageData)throw new Error('Invoice image empty hai');
+   FnsPrinter.postMessage(JSON.stringify({action:isThermal?'printReceipt':'printA4Receipt',imageData:imageData}));
   }catch(e){
    window.__fnsThermalPrintPending=false;
-   alert('A4 invoice conversion error: '+(e&&e.message?e.message:e));
+   alert((format==='thermal'?'Thermal':'A4')+' invoice print error: '+(e&&e.message?e.message:e));
   }finally{
    if(host&&host.parentNode)host.parentNode.removeChild(host);
   }
  };
-})();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
   }
