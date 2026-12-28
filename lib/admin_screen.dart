@@ -346,6 +346,7 @@ class _AdminScreenState extends State<AdminScreen> {
     String customerName = '',
     String customerPhone = '',
     String customerAddress = '',
+    int oldBalance = 0,
   }) async {
     if (thermalPrintBusy) return false;
     thermalPrintBusy = true;
@@ -467,9 +468,10 @@ class _AdminScreenState extends State<AdminScreen> {
             if (billDiscount > 0) pw.Text('BILL DISCOUNT: Rs. $billDiscount', style: const pw.TextStyle(fontSize: 6)),
             if (taxAmount > 0) pw.Text('TAX: Rs. $taxAmount', style: const pw.TextStyle(fontSize: 6)),
             pw.Text('TOTAL: Rs. $total', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
-            pw.Text('OLD BALANCE: Rs. 0', style: const pw.TextStyle(fontSize: 6)),
+            pw.Text('OLD BALANCE: Rs. $oldBalance', style: const pw.TextStyle(fontSize: 6)),
+            pw.Text('TOTAL BALANCE: Rs. ${oldBalance + total}', style: const pw.TextStyle(fontSize: 6)),
             pw.Text('RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 6)),
-            pw.Text('NET BALANCE: Rs. ${total - paid}', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
+            pw.Text('NET BALANCE: Rs. ${oldBalance + total - paid}', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
           ])),
           pw.SizedBox(height: 4),
           pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold))),
@@ -538,6 +540,24 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<int> _getAdminCustomerOldBalance(String customerName, String customerPhone) async {
+    if (customerName.trim().isEmpty && customerPhone.trim().isEmpty) return 0;
+    final query = customerPhone.trim().isNotEmpty
+        ? await FirebaseFirestore.instance.collection('invoices').where('phone', isEqualTo: customerPhone.trim()).get()
+        : await FirebaseFirestore.instance.collection('invoices').where('customerName', isEqualTo: customerName.trim()).get();
+    var sales = 0.0;
+    var received = 0.0;
+    for (final doc in query.docs) {
+      final data = doc.data();
+      if (data['recordType'] == 'ledgerPayment') {
+        received += ((data['amount'] ?? 0) as num).toDouble();
+      } else {
+        sales += ((data['total'] ?? 0) as num).toDouble();
+      }
+    }
+    return (sales - received).round();
+  }
+
   Future<void> checkout(bool thermal) async {
     if (cart.isEmpty) return;
     setState(()=>busy=true);
@@ -563,9 +583,10 @@ class _AdminScreenState extends State<AdminScreen> {
         return next;
       });
       final invNo = invoiceNumber.toString();
+      final oldBalance = await _getAdminCustomerOldBalance(customer.text.trim(), phone.text.trim());
       await FirebaseFirestore.instance.collection('invoices').add({
         'invoiceNo':invNo,'customerName':customer.text.trim(),'phone':phone.text.trim(),'address':address.text.trim(),
-        'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'total':finalTotal,
+        'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'total':finalTotal,'oldBalance':oldBalance,
         'createdAt':FieldValue.serverTimestamp(),
       });
       Uint8List? logoBytes;
@@ -609,10 +630,10 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
             pw.Text('# OF ITEMS: ${items.length}'),
             pw.Text('TOTAL: Rs. $finalTotal'),
-            pw.Text('OLD BALANCE: Rs. 0'),
-            pw.Text('TOTAL BALANCE: Rs. $finalTotal'),
+            pw.Text('OLD BALANCE: Rs. $oldBalance'),
+            pw.Text('TOTAL BALANCE: Rs. ${oldBalance + finalTotal}'),
             pw.Text('CASH RECEIVED: Rs. 0'),
-            pw.Text('NET BALANCE: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
+            pw.Text('NET BALANCE: Rs. ${oldBalance + finalTotal}',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
           ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
         ])));
       final invoicePdfBytes = await doc.save();
@@ -635,6 +656,7 @@ class _AdminScreenState extends State<AdminScreen> {
           taxPercent: advanceTaxRate,
           taxAmount: advanceTaxAmount,
           paid: 0,
+          oldBalance: oldBalance,
           customerName: customer.text.trim(),
           customerPhone: phone.text.trim(),
           customerAddress: address.text.trim(),
