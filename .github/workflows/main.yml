@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - fix/invoice-thermal-layout-dec-28
 
 permissions:
   contents: write
