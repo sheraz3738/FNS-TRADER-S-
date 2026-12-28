@@ -223,7 +223,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
        document.head.appendChild(thermalStyle);
      }
      document.body.appendChild(clone);
-     const canvas = await window.html2canvas(clone, {scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:thermal?320:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
+     const canvas = await window.html2canvas(clone, {scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:thermal?320:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
      const imageData = canvas.toDataURL('image/png').split(',')[1];
      if (!imageData) throw new Error('Invoice image create nahi hui.');
      FnsPrinter.postMessage(JSON.stringify({action:thermal?'printReceipt':'printA4Receipt',imageData:imageData}));
