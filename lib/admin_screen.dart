@@ -319,8 +319,8 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
-  int get subtotal => cart.values.fold(0, (n,p)=>n+(p['price'] as int)*(p['qty'] as int));
-  int get itemDiscountTotal => cart.values.fold(0, (n,p)=>n+(((p['itemDiscount'] ?? 0) as num).toInt()*(p['qty'] as int)));
+  int get subtotal => cart.values.fold(0, (n,p) { final retail=((p['retailPrice'] ?? p['price'] ?? 0) as num).toDouble(); final qty=(p['qty'] as int); return n+(retail*qty).round(); });
+  int get itemDiscountTotal => cart.values.fold(0, (n,p) { final retail=((p['retailPrice'] ?? p['price'] ?? 0) as num).toDouble(); final tp=((p['tpPercent'] ?? 0) as num).toDouble().clamp(0,100); final extra=((p['discountPercent'] ?? 0) as num).toDouble().clamp(0,100); final qty=(p['qty'] as int); final fixed=((p['itemDiscount'] ?? 0) as num).toDouble(); final rowNet=retail*(1-tp/100)*(1-extra/100)*qty-fixed*qty; return n+((retail*qty-rowNet).round()); });
   int get taxableTotal => (subtotal - itemDiscountTotal - (int.tryParse(discount.text) ?? 0)).clamp(0, 1<<31);
   double get advanceTaxRate => (double.tryParse(advanceTaxPercent.text) ?? 0).clamp(0, 100).toDouble();
   int get advanceTaxAmount => (taxableTotal * advanceTaxRate / 100).round();
@@ -570,7 +570,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
-    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; final retail=((e.value['retailPrice'] ?? rate) as num).toDouble(); final tpPct=((e.value['tpPercent'] ?? 0) as num).toDouble().clamp(0,100); final extraPct=((e.value['discountPercent'] ?? 0) as num).toDouble().clamp(0,100); final tpRate=retail*(1-tpPct/100); final billLineTotal=tpRate*(1-extraPct/100)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':retail,'tpPercent':tpPct,'tpRate':tpRate,'discountPercent':extraPct,'billLineTotal':billLineTotal,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; final retail=((e.value['retailPrice'] ?? rate) as num).toDouble(); final tpPct=((e.value['tpPercent'] ?? 0) as num).toDouble().clamp(0,100); final extraPct=((e.value['discountPercent'] ?? 0) as num).toDouble().clamp(0,100); final tpRate=retail*(1-tpPct/100); final billLineTotal=(tpRate*(1-extraPct/100)-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':retail,'tpPercent':tpPct,'tpRate':tpRate,'discountPercent':extraPct,'billLineTotal':billLineTotal,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
