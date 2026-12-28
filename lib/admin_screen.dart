@@ -418,7 +418,7 @@ class _AdminScreenState extends State<AdminScreen> {
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, estimatedHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 48 * PdfPageFormat.mm, height: 29 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 54 * PdfPageFormat.mm, height: 32 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
           if (legalName.trim().isNotEmpty) pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5))),
           if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
@@ -439,7 +439,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty'] ?? 0}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price'] ?? 0}',
-                  'Rs. ${items[i]['price'] ?? 0}',
+                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
                   '${((items[i]['price'] is num && (items[i]['price'] as num) > 0) ? (((items[i]['itemDiscount'] ?? 0) as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
                   'Rs. ${items[i]['amount'] ?? 0}',
                 ],
@@ -509,7 +509,7 @@ class _AdminScreenState extends State<AdminScreen> {
             crop.setPixelRgb(x, y, v, v, v);
           }
         }
-        final thermalImage = img.copyResize(crop, width: 576, interpolation: img.Interpolation.average);
+        final thermalImage = img.copyResize(crop, width: 576, interpolation: img.Interpolation.cubic);
         bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
         printedAnyPage = true;
       }
@@ -551,7 +551,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final expiryNote = (business['expiryNote'] ?? 'Please check product expiry dates at the time of delivery.').toString();
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
-    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -593,7 +593,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price']}',
-                  'Rs. ${items[i]['price']}',
+                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
                   '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
                   'Rs. ${items[i]['amount']}',
                 ],
@@ -662,7 +662,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
         final amount = (m['amount'] ?? qty * (rate - disc)) as num;
         final taxShare = (m['taxAmount'] ?? 0) as num;
-        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
+        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'purchaseRate':((m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
       }).toList();
       final subtotalValue = (invoice['subtotal'] ?? 0) as num;
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
@@ -701,7 +701,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice']}',
-                  'Rs. ${items[i]['price']}',
+                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
                   '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
                   'Rs. ${items[i]['amount']}',
                 ],
@@ -921,7 +921,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       onPressed: () => setState(() => cart.update(
                         d.id,
                         (v) => {...v, 'qty': (v['qty'] as int) + 1},
-                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'qty': 1},
+                        ifAbsent: () => {'name': p['name'] ?? '', 'price': ((p['netRate'] ?? p['price']) as num?)?.toInt() ?? 0, 'retailPrice': ((p['retailPrice'] ?? p['price']) as num?)?.toInt() ?? 0, 'purchaseRate': ((p['purchaseRate'] ?? 0) as num).toInt(), 'qty': 1},
                       )),
                     ),
                     IconButton(
@@ -1597,7 +1597,7 @@ class _AdminScreenState extends State<AdminScreen> {
       title: const Text('Edit Business Settings'),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min,children:[
         if (logoBytes != null) Image.memory(logoBytes!,height:90,fit:BoxFit.contain) else if (logoUrl != null) Image.network(logoUrl!,height:90,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Icon(Icons.store,size:60)) else const Icon(Icons.store,size:60),
-        OutlinedButton.icon(onPressed:saving?null:() async { final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200); if(picked!=null){logoBytes=await picked.readAsBytes();setD((){});} },icon:const Icon(Icons.image),label:const Text('Change business logo')),
+        OutlinedButton.icon(onPressed:saving?null:() async { final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:100,maxWidth:2000); if(picked!=null){logoBytes=await picked.readAsBytes();setD((){});} },icon:const Icon(Icons.image),label:const Text('Change business logo')),
         Text('Apna logo lagayein; isi logo ko invoices aur thermal bills par print kiya jayega.',style:TextStyle(fontSize:12,color:Colors.black54)),
         TextField(controller:nameCtrl,decoration:const InputDecoration(labelText:'Business name')),
         TextField(controller:legalCtrl,decoration:const InputDecoration(labelText:'Registered / full business name')),
