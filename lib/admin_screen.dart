@@ -412,7 +412,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (logoBytes == null || logoBytes.isEmpty) {
         try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
-      final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5).toInt());
+      final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 14).ceil().clamp(1, 12).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
       final estimatedHeightMm = (90 + items.length * 23 + nameLines * 3.4 + (metaChars / 30).ceil() * 4).clamp(130, 3000).toDouble();
       final thermalDoc = pw.Document();
@@ -477,7 +477,7 @@ class _AdminScreenState extends State<AdminScreen> {
       // The raster pipeline below trims all white page margins, converts it to 576-dot
       // 80mm ESC/POS width, and sends only the occupied invoice area to the printer.
       // The legacy narrow PDF remains only as a fallback for callers without an A4 source.
-      final thermalPdfBytes = a4PdfBytes ?? await thermalDoc.save();
+      final thermalPdfBytes = await thermalDoc.save();
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
