@@ -402,7 +402,15 @@ class _AdminScreenState extends State<AdminScreen> {
       // Build a true 76mm receipt PDF. Never shrink an A4 page to thermal width.
       // Thermal receipt par sirf approved FNS logo asset use hoga; remote/alternate logo nahi.
       Uint8List? logoBytes;
-      try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      // Use the same business logo configured in Admin settings; local asset is fallback only.
+      try {
+        if (logoUrl.trim().isNotEmpty) {
+          logoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024);
+        }
+      } catch (_) {}
+      if (logoBytes == null || logoBytes.isEmpty) {
+        try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      }
       final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
       final estimatedHeightMm = (90 + items.length * 23 + nameLines * 3.4 + (metaChars / 30).ceil() * 4).clamp(130, 3000).toDouble();
