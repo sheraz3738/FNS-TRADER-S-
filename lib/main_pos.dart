@@ -316,71 +316,44 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image decode nahi hui.'});
             return;
           }
-          // Convert A4-width invoice artwork into a 76mm PDF, then rasterize it as ESC/POS.
-          final pdfDoc = pw.Document();
-          final thermalWidth = 76 * PdfPageFormat.mm;
-          final contentWidth = 70 * PdfPageFormat.mm;
-          final imageHeight = contentWidth * receiptImage.height / receiptImage.width;
-          final requiredPageHeight = imageHeight + (4 * PdfPageFormat.mm);
-          final pageHeight = requiredPageHeight;
-          pdfDoc.addPage(pw.Page(
-            pageFormat: PdfPageFormat(thermalWidth, pageHeight, marginAll: 0),
-            margin: pw.EdgeInsets.zero,
-            build: (_) => pw.Padding(
-              padding: pw.EdgeInsets.zero,
-              child: pw.Align(
-                alignment: pw.Alignment.topCenter,
-                child: pw.Image(pw.MemoryImage(receiptImageBytes), width: contentWidth, height: imageHeight, fit: pw.BoxFit.fill),
-              ),
-            ),
-          ));
-          final pdfBytes = await pdfDoc.save();
+          // The WebView already captured the receipt at its thermal layout width.
+          // Crop and send that image directly as ESC/POS; do not rasterize it through PDF again.
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
           final bytes = <int>[]..addAll(generator.reset());
-          await for (final rasterPage in Printing.raster(pdfBytes, dpi: 203)) {
-            final png = await rasterPage.toPng();
-            final decoded = img.decodePng(png);
-            if (decoded != null) {
-              // Crop to the actual printed content, not the full A4 sheet.
-              var minX = decoded.width;
-              var minY = decoded.height;
-              var maxX = -1;
-              var maxY = -1;
-              for (var y = 0; y < decoded.height; y += 2) {
-                for (var x = 0; x < decoded.width; x += 2) {
-                  final pixel = decoded.getPixel(x, y);
-                  if (pixel.r < 235 || pixel.g < 235 || pixel.b < 235) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                  }
-                }
-              }
-              if (maxX >= minX && maxY >= minY) {
-                const edge = 10;
-                minX = (minX - edge).clamp(0, decoded.width - 1).toInt();
-                minY = (minY - edge).clamp(0, decoded.height - 1).toInt();
-                maxX = (maxX + edge).clamp(0, decoded.width - 1).toInt();
-                maxY = (maxY + edge).clamp(0, decoded.height - 1).toInt();
-                final cropped = img.copyCrop(decoded, x: minX, y: minY,
-                  width: maxX - minX + 1, height: maxY - minY + 1);
-                // Darken anti-aliased PDF text for thermal paper.
-                for (var y = 0; y < cropped.height; y++) {
-                  for (var x = 0; x < cropped.width; x++) {
-                    final pixel = cropped.getPixel(x, y);
-                    final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
-                    final value = luminance < 220 ? 0 : 255;
-                    cropped.setPixelRgb(x, y, value, value, value);
-                  }
-                }
-                final thermalImage = img.copyResize(cropped, width: 576,
-                  interpolation: img.Interpolation.average);
-                bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
+          var minX = receiptImage.width, minY = receiptImage.height, maxX = -1, maxY = -1;
+          for (var y = 0; y < receiptImage.height; y += 2) {
+            for (var x = 0; x < receiptImage.width; x += 2) {
+              final pixel = receiptImage.getPixel(x, y);
+              if (pixel.r < 238 || pixel.g < 238 || pixel.b < 238) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
               }
             }
           }
+          if (maxX < minX || maxY < minY) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Receipt mein print hone wala content nahi mila.'});
+            return;
+          }
+          minX = (minX - 8).clamp(0, receiptImage.width - 1).toInt();
+          minY = (minY - 8).clamp(0, receiptImage.height - 1).toInt();
+          maxX = (maxX + 8).clamp(0, receiptImage.width - 1).toInt();
+          maxY = (maxY + 8).clamp(0, receiptImage.height - 1).toInt();
+          final cropped = img.copyCrop(receiptImage, x: minX, y: minY,
+            width: maxX - minX + 1, height: maxY - minY + 1);
+          for (var y = 0; y < cropped.height; y++) {
+            for (var x = 0; x < cropped.width; x++) {
+              final pixel = cropped.getPixel(x, y);
+              final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
+              final value = luminance < 220 ? 0 : 255;
+              cropped.setPixelRgb(x, y, value, value, value);
+            }
+          }
+          final thermalImage = img.copyResize(cropped, width: 576,
+            interpolation: img.Interpolation.average);
+          bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           bytes.addAll(generator.feed(0));
           var ok = true;
           for (var offset = 0; offset < bytes.length; offset += 2048) {
