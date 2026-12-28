@@ -405,18 +405,18 @@ class _AdminScreenState extends State<AdminScreen> {
       try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 26).ceil().clamp(1, 5).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
-      final estimatedHeightMm = (82 + items.length * 19 + nameLines * 2.8 + (metaChars / 34).ceil() * 3.5).clamp(120, 3000).toDouble();
+      final estimatedHeightMm = (90 + items.length * 23 + nameLines * 3.4 + (metaChars / 30).ceil() * 4).clamp(130, 3000).toDouble();
       final thermalDoc = pw.Document();
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, estimatedHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 44 * PdfPageFormat.mm, height: 27 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
-          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8))),
-          if (legalName.trim().isNotEmpty) pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 48 * PdfPageFormat.mm, height: 29 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
+          pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
+          if (legalName.trim().isNotEmpty) pw.Center(child: pw.Text(legalName, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 6.5))),
           if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
           if (businessPhone.trim().isNotEmpty) pw.Center(child: pw.Text('Phone: $businessPhone', style: const pw.TextStyle(fontSize: 5.5))),
           pw.Divider(),
-          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 6)),
+          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 7)),
           pw.Text('Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 6)),
           if (customerName.trim().isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 6)),
           if (customerPhone.trim().isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 6)),
@@ -437,8 +437,8 @@ class _AdminScreenState extends State<AdminScreen> {
                 ],
             ],
             border: pw.TableBorder.all(width: 0.45),
-            headerStyle: pw.TextStyle(fontSize: 5.6, fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 5.6),
+            headerStyle: pw.TextStyle(fontSize: 7.2, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 7),
             columnWidths: {
               0: const pw.FlexColumnWidth(7),
               1: const pw.FlexColumnWidth(25),
@@ -1747,15 +1747,14 @@ class _AdminScreenState extends State<AdminScreen> {
           label: const Text('Add Product'),
         )
       : null,
-    bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+    appBar: AppBar(title: const Text('FNS TRADERS'), actions: [PopupMenuButton<int>(tooltip: 'More options', onSelected: (v) => setState(() => tab = v), itemBuilder: (context) => const [PopupMenuItem(value: 6, child: Row(children: [Icon(Icons.settings), SizedBox(width: 10), Text('Settings')])), PopupMenuItem(value: 7, child: Row(children: [Icon(Icons.account_balance_wallet), SizedBox(width: 10), Text('Customer Ledger')]))])]),
+    bottomNavigationBar:NavigationBar(selectedIndex:tab < 6 ? tab : 5,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
       NavigationDestination(icon:Icon(Icons.inventory_2),label:'Products'),
       NavigationDestination(icon:Icon(Icons.receipt_long),label:'Billing'),
       NavigationDestination(icon:Icon(Icons.inventory),label:'Inventory'),
       NavigationDestination(icon:Icon(Icons.receipt_long),label:'Invoices'),
       NavigationDestination(icon:Icon(Icons.shopping_bag),label:'Orders'),
       NavigationDestination(icon:Icon(Icons.backup),label:'Backup'),
-      NavigationDestination(icon:Icon(Icons.settings),label:'Settings'),
-      NavigationDestination(icon:Icon(Icons.account_balance_wallet),label:'Ledger'),
     ]),
   ));
 }
