@@ -209,6 +209,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const status = document.getElementById('fnsPrinterStatus');
    if (status) status.textContent = thermal ? 'Bill 80mm thermal ke liye tayyar ho raha hai...' : 'A4 bill tayyar ho raha hai...';
    let clone = null;
+   let thermalStyle = null;
    try {
      let tries = 0;
      while (!window.html2canvas && tries++ < 40) await new Promise(r => setTimeout(r, 150));
@@ -216,7 +217,6 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      clone = source.cloneNode(true);
      clone.id = 'fnsPrintCapture';
      clone.style.cssText = 'position:fixed;left:-10000px;top:0;width:'+(thermal?'72mm':'190mm')+';min-width:'+(thermal?'72mm':'0')+';max-width:none;margin:0;padding:'+(thermal?'2mm':'0')+';background:#fff;color:#000;box-shadow:none;border:0;display:block;overflow:visible;z-index:-1';
-     let thermalStyle = null;
      if (thermal) {
        thermalStyle = document.createElement('style');
        thermalStyle.textContent = '#fnsPrintCapture .receipt{width:100%!important;max-width:100%!important;min-width:0!important}#fnsPrintCapture .receipt-item,#fnsPrintCapture table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}#fnsPrintCapture .receipt-item th,#fnsPrintCapture .receipt-item td{font-size:7px!important;padding:2px 1px!important;overflow-wrap:anywhere;word-break:break-word}#fnsPrintCapture .receipt-item .item-product{font-size:7px!important}#fnsPrintCapture .receipt-meta{font-size:8px!important;grid-template-columns:1fr 1fr!important;gap:2px!important}#fnsPrintCapture .receipt-head img{width:54mm!important;max-width:100%!important;max-height:25mm!important;object-fit:contain}#fnsPrintCapture .receipt-foot{font-size:7px!important}';
@@ -232,7 +232,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:String(e && e.message || e)}));
    } finally {
      if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
-     if (typeof thermalStyle !== 'undefined' && thermalStyle && thermalStyle.parentNode) thermalStyle.parentNode.removeChild(thermalStyle);
+     if (thermalStyle && thermalStyle.parentNode) thermalStyle.parentNode.removeChild(thermalStyle);
    }
  };
  return true;
