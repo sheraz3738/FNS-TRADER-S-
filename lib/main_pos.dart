@@ -222,7 +222,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    host.appendChild(page);document.body.appendChild(host);
    await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
+   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:3,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
    const imageData=canvas.toDataURL('image/png').split(',')[1];
    if(!imageData)throw new Error('A4 invoice image empty hai');
    FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData,sourceFormat:'A4'}));
