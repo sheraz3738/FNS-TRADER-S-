@@ -518,6 +518,8 @@ class _AdminScreenState extends State<AdminScreen> {
         return false;
       }
       bytes.addAll(generator.feed(0));
+      // ESC/POS full-cut command at the end of the rendered bill; printers without a cutter ignore it.
+      bytes.addAll([0x1D, 0x56, 0x00]);
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 2048) {
         final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
