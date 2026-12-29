@@ -403,7 +403,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\\r\\n]+'), ' ').trim();
+      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
       String money(dynamic value) => 'Rs. ${value ?? 0}';
       bytes.addAll(generator.text(businessName, styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2, height: PosTextSize.size2)));
       if (legalName.trim().isNotEmpty) bytes.addAll(generator.text(legalName, styles: PosStyles(align: PosAlign.center, bold: true)));
