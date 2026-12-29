@@ -208,7 +208,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    if (!source) { alert('Invoice content nahi mila.'); return; }
    window.__fnsThermalPrintPending = true;
    const lines = [];
-   const add = value => { const s=String(value||'').replace(/[\\r\\n]+/g,' ').trim(); if(s) lines.push(s); };
+   const add = value => { const s=String(value||'').replace(/[\r\n]+/g,' ').trim(); if(s) lines.push(s); };
    add(source.querySelector('.receipt-head h2')?.textContent || 'FNS TRADERS');
    source.querySelectorAll('.receipt-meta > div').forEach(el=>add(el.textContent));
    source.querySelectorAll('.receipt-item tbody tr').forEach((tr,index)=>{
