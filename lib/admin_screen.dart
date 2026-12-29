@@ -414,21 +414,21 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       final nameLines = items.fold<int>(0, (sum, item) => sum + (cleanFNSInvoiceItemName(item['name']).length / 14).ceil().clamp(1, 12).toInt());
       final metaChars = businessAddress.length + customerName.length + customerAddress.length + customerPhone.length + businessPhone.length;
-      final estimatedHeightMm = (90 + items.length * 23 + nameLines * 3.4 + (metaChars / 30).ceil() * 4).clamp(130, 3000).toDouble();
+      final estimatedHeightMm = (100 + items.length * 23 + nameLines * 3.4 + (metaChars / 30).ceil() * 4).clamp(130, 3000).toDouble();
       final thermalDoc = pw.Document();
       thermalDoc.addPage(pw.Page(
         pageFormat: PdfPageFormat(76 * PdfPageFormat.mm, estimatedHeightMm * PdfPageFormat.mm, marginAll: 2 * PdfPageFormat.mm),
         build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 54 * PdfPageFormat.mm, height: 32 * PdfPageFormat.mm, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
-          if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 5.5))),
-          if (businessPhone.trim().isNotEmpty) pw.Center(child: pw.Text('Phone: $businessPhone', style: const pw.TextStyle(fontSize: 5.5))),
+          if (businessAddress.trim().isNotEmpty) pw.Center(child: pw.Text(businessAddress, textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 8))),
+          if (businessPhone.trim().isNotEmpty) pw.Center(child: pw.Text('Phone: $businessPhone', style: const pw.TextStyle(fontSize: 8))),
           pw.Divider(),
-          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 7)),
-          pw.Text('Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 6)),
-          if (customerName.trim().isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 6)),
-          if (customerPhone.trim().isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 6)),
-          if (customerAddress.trim().isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 6)),
+          pw.Text('Bill No: $invoiceNo    Date: ${date.toString().substring(0, 10)}', style: const pw.TextStyle(fontSize: 8)),
+          pw.Text('Time: ${date.toString().substring(11, 16)}', style: const pw.TextStyle(fontSize: 8)),
+          if (customerName.trim().isNotEmpty) pw.Text('Customer: $customerName', style: const pw.TextStyle(fontSize: 8)),
+          if (customerPhone.trim().isNotEmpty) pw.Text('Mobile: $customerPhone', style: const pw.TextStyle(fontSize: 8)),
+          if (customerAddress.trim().isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 8)),
           pw.SizedBox(height: 2),
           pw.TableHelper.fromTextArray(
             headers: ['ITEM', 'QTY', 'RATE', 'TOTAL'],
@@ -442,8 +442,8 @@ class _AdminScreenState extends State<AdminScreen> {
                 ],
             ],
             border: pw.TableBorder.all(width: 0.6),
-            headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 9),
             columnWidths: {
               0: const pw.FlexColumnWidth(43),
               1: const pw.FlexColumnWidth(12),
@@ -455,15 +455,15 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
           pw.Divider(),
           pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 6)),
+            pw.Text('# OF ITEMS: ${items.length}', style: const pw.TextStyle(fontSize: 8)),
             pw.Text('TOTAL: Rs. $total', style: const pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
-            pw.Text('OLD BALANCE: Rs. $oldBalance', style: const pw.TextStyle(fontSize: 6)),
-            pw.Text('TOTAL BALANCE: Rs. ${oldBalance + total}', style: const pw.TextStyle(fontSize: 6)),
-            pw.Text('CASH RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 6)),
+            pw.Text('OLD BALANCE: Rs. $oldBalance', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('TOTAL BALANCE: Rs. ${oldBalance + total}', style: const pw.TextStyle(fontSize: 8)),
+            pw.Text('CASH RECEIVED: Rs. $paid', style: const pw.TextStyle(fontSize: 8)),
             pw.Text('NET BALANCE: Rs. ${oldBalance + total - paid}', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold)),
           ])),
           pw.SizedBox(height: 4),
-          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 5.5, fontWeight: pw.FontWeight.bold))),
+          pw.Center(child: pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold))),
           pw.SizedBox(height: 3),
         ]),
       ));
