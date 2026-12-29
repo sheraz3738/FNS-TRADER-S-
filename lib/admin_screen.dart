@@ -431,33 +431,27 @@ class _AdminScreenState extends State<AdminScreen> {
           if (customerAddress.trim().isNotEmpty) pw.Text('Address: $customerAddress', style: const pw.TextStyle(fontSize: 6)),
           pw.SizedBox(height: 2),
           pw.TableHelper.fromTextArray(
-            headers: ['S.No','Products','Qty','Retail','T.P','Disc%','Total'],
+            headers: ['ITEM', 'QTY', 'RATE', 'TOTAL'],
             data: [
               for (var i = 0; i < items.length; i++)
                 [
-                  '${i + 1}',
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty'] ?? 0}',
-                  '${((items[i]['retailPrice'] ?? items[i]['price'] ?? 0) as num).toStringAsFixed(0)}',
-                  '${((items[i]['tpRate'] ?? 0) as num).toStringAsFixed(0)}',
-                  '${((items[i]['discountPercent'] ?? 0) as num).toStringAsFixed(1)}%',
+                  '${((items[i]['tpRate'] ?? items[i]['price'] ?? 0) as num).toStringAsFixed(0)}',
                   '${((items[i]['billLineTotal'] ?? items[i]['amount'] ?? 0) as num).toStringAsFixed(0)}',
                 ],
             ],
-            border: pw.TableBorder.all(width: 0.45),
-            headerStyle: pw.TextStyle(fontSize: 6.5, fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 6.5),
+            border: pw.TableBorder.all(width: 0.6),
+            headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 8),
             columnWidths: {
-              0: const pw.FlexColumnWidth(6),
-              1: const pw.FlexColumnWidth(29),
-              2: const pw.FlexColumnWidth(7),
-              3: const pw.FlexColumnWidth(13),
-              4: const pw.FlexColumnWidth(13),
-              5: const pw.FlexColumnWidth(10),
-              6: const pw.FlexColumnWidth(22),
+              0: const pw.FlexColumnWidth(43),
+              1: const pw.FlexColumnWidth(12),
+              2: const pw.FlexColumnWidth(20),
+              3: const pw.FlexColumnWidth(25),
             },
             cellAlignment: pw.Alignment.center,
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 1, vertical: 2),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 4),
           ),
           pw.Divider(),
           pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
@@ -596,8 +590,8 @@ class _AdminScreenState extends State<AdminScreen> {
            try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
          }
       final doc = pw.Document();
-      doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4,
-        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm, 12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm),
+        build: (_) => pw.Column(mainAxisSize: pw.MainAxisSize.min, crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 65, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Text(businessAddress),
