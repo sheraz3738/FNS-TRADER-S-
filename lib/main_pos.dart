@@ -225,26 +225,9 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      }
      if (thermal) {
        thermalStyle = document.createElement('style');
-       // Rebuild the narrow seven-column grid as a readable thermal receipt table.
-       const sourceTable = clone.querySelector('.receipt-item');
-       if (sourceTable) {
-         const rows = Array.from(sourceTable.querySelectorAll('tbody tr'));
-         const simple = document.createElement('table');
-         simple.className = 'receipt-item thermal-simple';
-         simple.innerHTML = '<thead><tr><th>ITEM</th><th>QTY</th><th>RATE</th><th>TOTAL</th></tr></thead><tbody></tbody>';
-         const body = simple.querySelector('tbody');
-         rows.forEach(function(row) {
-           const cells = Array.from(row.cells);
-           if (cells.length < 7) return;
-           const tr = document.createElement('tr');
-           [cells[1].textContent, cells[2].textContent, cells[4].textContent, cells[6].textContent].forEach(function(value) {
-             const td = document.createElement('td'); td.textContent = value.trim(); tr.appendChild(td);
-           });
-           body.appendChild(tr);
-         });
-         sourceTable.replaceWith(simple);
-       }
-       thermalStyle.textContent = '#fnsPrintCapture .receipt{width:100%!important;max-width:100%!important;min-width:0!important;font-size:10px!important;line-height:1.25!important}#fnsPrintCapture .receipt-item{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:3px 0!important}#fnsPrintCapture .receipt-item th,#fnsPrintCapture .receipt-item td{font-size:9px!important;padding:4px 2px!important;border:1px solid #000!important;overflow-wrap:anywhere;word-break:break-word}#fnsPrintCapture .receipt-item th:nth-child(1),#fnsPrintCapture .receipt-item td:nth-child(1){width:48%!important;text-align:left!important}#fnsPrintCapture .receipt-item th:nth-child(2),#fnsPrintCapture .receipt-item td:nth-child(2){width:12%!important}#fnsPrintCapture .receipt-item th:nth-child(3),#fnsPrintCapture .receipt-item td:nth-child(3){width:18%!important}#fnsPrintCapture .receipt-item th:nth-child(4),#fnsPrintCapture .receipt-item td:nth-child(4){width:22%!important}#fnsPrintCapture .receipt-meta{font-size:9px!important;grid-template-columns:1fr 1fr!important;gap:3px!important}#fnsPrintCapture .receipt-head img{width:54mm!important;max-width:100%!important;max-height:27mm!important;object-fit:contain}#fnsPrintCapture .receipt-foot{font-size:8px!important}#fnsPrintCapture .receipt-total{font-size:9px!important}';
+       // Preserve the complete seven-column FNS invoice on 80mm thermal paper.
+       // Do not silently replace Retail, T.P and Disc% with a simplified four-column table.
+       thermalStyle.textContent = '#fnsPrintCapture .receipt{width:100%!important;max-width:100%!important;min-width:0!important;font-size:8px!important;line-height:1.2!important;box-sizing:border-box!important}#fnsPrintCapture .receipt-item{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:2px 0!important}#fnsPrintCapture .receipt-item th,#fnsPrintCapture .receipt-item td{font-size:6.5px!important;line-height:1.15!important;padding:2px 1px!important;border:1px solid #000!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}#fnsPrintCapture .receipt-item th:nth-child(1),#fnsPrintCapture .receipt-item td:nth-child(1){width:6%!important}#fnsPrintCapture .receipt-item th:nth-child(2),#fnsPrintCapture .receipt-item td:nth-child(2){width:32%!important;text-align:left!important}#fnsPrintCapture .receipt-item th:nth-child(3),#fnsPrintCapture .receipt-item td:nth-child(3){width:7%!important}#fnsPrintCapture .receipt-item th:nth-child(4),#fnsPrintCapture .receipt-item td:nth-child(4){width:12%!important}#fnsPrintCapture .receipt-item th:nth-child(5),#fnsPrintCapture .receipt-item td:nth-child(5){width:12%!important}#fnsPrintCapture .receipt-item th:nth-child(6),#fnsPrintCapture .receipt-item td:nth-child(6){width:11%!important}#fnsPrintCapture .receipt-item th:nth-child(7),#fnsPrintCapture .receipt-item td:nth-child(7){width:20%!important}#fnsPrintCapture .receipt-meta{font-size:8px!important;grid-template-columns:1fr 1fr!important;gap:2px!important}#fnsPrintCapture .receipt-head img{width:54mm!important;max-width:100%!important;max-height:27mm!important;object-fit:contain}#fnsPrintCapture .receipt-foot{font-size:7px!important}#fnsPrintCapture .receipt-total{font-size:8px!important}';
        document.head.appendChild(thermalStyle);
      }
      document.body.appendChild(clone);
