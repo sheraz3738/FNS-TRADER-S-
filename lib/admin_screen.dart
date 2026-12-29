@@ -693,7 +693,8 @@ class _AdminScreenState extends State<AdminScreen> {
         try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
       final pdf = pw.Document();
-      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, build: (_) => pw.Column(
+      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm, 12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm), build: (_) => pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 65, fit: pw.BoxFit.contain)),
@@ -1083,7 +1084,9 @@ class _AdminScreenState extends State<AdminScreen> {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm, 12 * PdfPageFormat.mm, 10 * PdfPageFormat.mm),
       build: (_) => pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 75, fit: pw.BoxFit.contain)),
