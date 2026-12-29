@@ -198,9 +198,31 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
  // Send compact receipt text to native ESC/POS; no html2canvas bitmap capture.
- window.printBill = function(format) {
+ window.printBill = async function(format) {
    if (format !== 'thermal') {
-     window.print();
+     const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
+     if (!source) { alert('Invoice content nahi mila.'); return; }
+     let clone=null, style=null;
+     try {
+       let tries=0;
+       while(!window.html2canvas && tries++<40) await new Promise(r=>setTimeout(r,150));
+       if(!window.html2canvas) throw new Error('A4 capture library load nahi hui.');
+       clone=source.cloneNode(true);
+       clone.id='fnsA4PrintCapture';
+       clone.style.cssText='position:fixed;left:-10000px;top:0;width:190mm;min-width:190mm;max-width:190mm;margin:0;padding:0;background:#fff;color:#000;display:block;overflow:visible;z-index:-1';
+       style=document.createElement('style');
+       style.textContent='#fnsA4PrintCapture{display:block!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important}#fnsA4PrintCapture.receipt{margin:0!important;padding:0!important;min-height:0!important;height:auto!important}';
+       document.head.appendChild(style);document.body.appendChild(clone);
+       const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
+       const imageData=canvas.toDataURL('image/png').split(',')[1];
+       if(!imageData) throw new Error('A4 image create nahi hui.');
+       FnsPrinter.postMessage(JSON.stringify({action:'printA4Receipt',imageData:imageData}));
+     } catch(e) {
+       FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:String(e&&e.message||e)}));
+     } finally {
+       if(clone&&clone.parentNode)clone.parentNode.removeChild(clone);
+       if(style&&style.parentNode)style.parentNode.removeChild(style);
+     }
      return;
    }
    if (window.__fnsThermalPrintPending) return;
