@@ -203,7 +203,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
  window.printBill = async function(format) {
    const thermal = format === 'thermal';
    if (thermal && window.__fnsThermalPrintPending) return;
-   const source = document.getElementById('invoiceContent');
+   const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
    if (!source) { alert('Invoice content nahi mila.'); return; }
    if (thermal) window.__fnsThermalPrintPending = true;
    const status = document.getElementById('fnsPrinterStatus');
@@ -334,13 +334,41 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image decode nahi hui.'});
             return;
           }
+          // Remove blank canvas space around the captured invoice before placing it
+          // at the physical top of the A4 page.
+          var minX = invoiceImage.width, minY = invoiceImage.height, maxX = -1, maxY = -1;
+          for (var y = 0; y < invoiceImage.height; y += 2) {
+            for (var x = 0; x < invoiceImage.width; x += 2) {
+              final pixel = invoiceImage.getPixel(x, y);
+              if (pixel.r < 245 || pixel.g < 245 || pixel.b < 245) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < minX || maxY < minY) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice mein printable content nahi mila.'});
+            return;
+          }
+          minX = (minX - 12).clamp(0, invoiceImage.width - 1).toInt();
+          minY = (minY - 12).clamp(0, invoiceImage.height - 1).toInt();
+          maxX = (maxX + 12).clamp(0, invoiceImage.width - 1).toInt();
+          maxY = (maxY + 12).clamp(0, invoiceImage.height - 1).toInt();
+          final croppedInvoice = img.copyCrop(invoiceImage, x: minX, y: minY,
+            width: maxX - minX + 1, height: maxY - minY + 1);
+          final croppedBytes = Uint8List.fromList(img.encodePng(croppedInvoice));
           final document = pw.Document();
           document.addPage(pw.Page(
             pageFormat: PdfPageFormat.a4,
-            margin: const pw.EdgeInsets.fromLTRB(10 * PdfPageFormat.mm, 8 * PdfPageFormat.mm, 10 * PdfPageFormat.mm, 10 * PdfPageFormat.mm),
+            margin: pw.EdgeInsets.zero,
             build: (_) => pw.Align(
               alignment: pw.Alignment.topCenter,
-              child: pw.Image(pw.MemoryImage(imageBytes), fit: pw.BoxFit.fitWidth),
+              child: pw.SizedBox(
+                width: 190 * PdfPageFormat.mm,
+                child: pw.Image(pw.MemoryImage(croppedBytes), fit: pw.BoxFit.fitWidth),
+              ),
             ),
           ));
           final printed = await Printing.layoutPdf(
