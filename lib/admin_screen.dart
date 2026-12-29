@@ -505,7 +505,7 @@ class _AdminScreenState extends State<AdminScreen> {
             crop.setPixelRgb(x, y, v, v, v);
           }
         }
-        final thermalImage = img.copyResize(crop, width: 576, interpolation: img.Interpolation.cubic);
+        final thermalImage = img.copyResize(crop, width: 576, interpolation: img.Interpolation.nearest);
         bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
         printedAnyPage = true;
       }
