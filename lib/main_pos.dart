@@ -56,7 +56,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       ..addJavaScriptChannel('FnsPrinter', onMessageReceived: _handlePrinterMessage)
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted: (_) { if (mounted) setState(() { loading = true; error = null; }); },
-        onPageFinished: (_) async { if (mounted) setState(() => loading = false); await _installPrinterPanel(); await _restorePrinterConnection(); },
+        onPageFinished: (_) async { if (mounted) setState(() => loading = false); for (var attempt = 0; attempt < 6; attempt++) { await _installPrinterPanel(); final installed = await controller.runJavaScriptReturningResult("document.getElementById('nativePrinterPanel') !== null"); if (installed.toString() == 'true') break; await Future.delayed(const Duration(milliseconds: 500)); } await _restorePrinterConnection(); },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() { loading = false; error = e.description; });
         },
@@ -170,20 +170,24 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   Future<void> _installPrinterPanel() async {
     const script = r"""
 (function(){
- if(document.getElementById('nativePrinterPanel')) return;
- const section=document.getElementById('settings'); if(!section) return;
- const panel=document.createElement('div'); panel.id='nativePrinterPanel';
- panel.style.cssText='background:#fff;border:1px solid #e4ece7;border-radius:15px;padding:18px;margin:16px 0';
- panel.innerHTML='<h3 style="margin:0 0 10px;color:#17251f">Bluetooth Thermal Printer (80mm)</h3><p id="fnsPrinterStatus" style="color:#6d7c74;margin:0 0 12px">Printer abhi connect nahi hai.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft" id="fnsScanPrinter">Find Paired Printer</button><button class="primary" id="fnsTestPrinter" disabled>Test Print</button><button class="ghost" id="fnsDisconnectPrinter" disabled>Disconnect</button></div><div id="fnsPrinterList" style="margin-top:12px"></div><small style="display:block;color:#6d7c74;margin-top:10px">Pehle Android Settings → Bluetooth mein printer pair karein. Phir yahan Find Paired Printer dabayein.</small>';
- section.appendChild(panel);
+ const section=document.getElementById('settings');
+ if(!section) return false;
+ let panel=document.getElementById('nativePrinterPanel');
+ if(!panel){
+   panel=document.createElement('div');
+   panel.id='nativePrinterPanel';
+   panel.style.cssText='background:#fff;border:1px solid #dce8e1;border-radius:15px;padding:18px;margin:16px 0;display:block;position:relative;z-index:20';
+   section.appendChild(panel);
+ }
+ panel.innerHTML='<h3 style="margin:0 0 10px;color:#17251f">POS Bluetooth Printer Connection</h3><p id="fnsPrinterStatus" style="color:#6d7c74;margin:0 0 12px">Printer abhi connect nahi hai. Pehle Android Bluetooth settings mein printer pair karein.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="soft" id="fnsScanPrinter">Find Paired Printer</button><button type="button" class="primary" id="fnsTestPrinter" disabled>Test Print</button><button type="button" class="ghost" id="fnsDisconnectPrinter" disabled>Disconnect</button></div><div id="fnsPrinterList" style="margin-top:12px"></div><small style="display:block;color:#6d7c74;margin-top:10px">Printer ko Android Settings → Bluetooth mein pair karke yahan Find Paired Printer dabayein.</small>';
  if(!window.html2canvas&&!document.getElementById('fnsHtml2Canvas')){const captureScript=document.createElement('script');captureScript.id='fnsHtml2Canvas';captureScript.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';captureScript.async=true;document.head.appendChild(captureScript);}
- document.getElementById('fnsScanPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'list'}));
+ document.getElementById('fnsScanPrinter').onclick=()=>{document.getElementById('fnsPrinterStatus').textContent='Paired Bluetooth printers search ho rahe hain...';FnsPrinter.postMessage(JSON.stringify({action:'list'}));};
  document.getElementById('fnsTestPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'test'}));
  document.getElementById('fnsDisconnectPrinter').onclick=()=>FnsPrinter.postMessage(JSON.stringify({action:'disconnect'}));
  window.fnsPrinterDevices=function(devices){
   const box=document.getElementById('fnsPrinterList'); if(!box)return; box.innerHTML='';
   if(!devices.length){box.textContent='Koi paired Bluetooth device nahi mila. Android Settings mein printer pair karein.';return;}
-  devices.forEach(function(d){const b=document.createElement('button');b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
+  devices.forEach(function(d){const b=document.createElement('button');b.type='button';b.className='soft';b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';b.textContent=d.name+' ('+d.mac+') — Connect';b.setAttribute('data-fns-connect','1');b.onclick=function(){document.getElementById('fnsPrinterStatus').textContent='Connecting to '+d.name+'...';b.disabled=true;FnsPrinter.postMessage(JSON.stringify({action:'connect',mac:d.mac,name:d.name}));};box.appendChild(b);});
  };
  window.fnsPrinterResult=function(r){
   if(r.busy!==true) window.__fnsThermalPrintPending=false;
@@ -193,46 +197,70 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
- const oldPrintBill=window.printBill;
- window.printBill=async function(format){
-  if(format!=='thermal'){if(oldPrintBill)oldPrintBill(format);else window.print();return;}
-  if(window.__fnsThermalPrintPending)return;
-  window.__fnsThermalPrintPending=true;
-  const source=document.querySelector('#invoiceContent .receipt');
-  if(!source){window.__fnsThermalPrintPending=false;alert('Invoice receipt nahi mila.');return;}
-  let host=null;
-  try{
-   if(typeof window.html2canvas!=='function'){
-    let loader=document.getElementById('fnsHtml2Canvas');
-    if(!loader){loader=document.createElement('script');loader.id='fnsHtml2Canvas';loader.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';document.head.appendChild(loader);}
-    await new Promise((resolve,reject)=>{
-     if(typeof window.html2canvas==='function'){resolve();return;}
-     const timeout=setTimeout(()=>reject(new Error('Capture library load timeout')),10000);
-     loader.addEventListener('load',()=>{clearTimeout(timeout);resolve();},{once:true});
-     loader.addEventListener('error',()=>{clearTimeout(timeout);reject(new Error('Capture library load failed'));},{once:true});
-    });
+ // Route the real invoice buttons to Android's native print bridge.
+ // The hosted POS printBill() originally called only window.print(), so a
+ // Bluetooth Classic printer never received an ESC/POS print request.
+ window.printBill = async function(format) {
+   const thermal = format === 'thermal';
+   if (thermal && window.__fnsThermalPrintPending) return;
+   const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
+   if (!source) { alert('Invoice content nahi mila.'); return; }
+   if (thermal) window.__fnsThermalPrintPending = true;
+   const status = document.getElementById('fnsPrinterStatus');
+   if (status) status.textContent = thermal ? 'Bill 80mm thermal ke liye tayyar ho raha hai...' : 'A4 bill tayyar ho raha hai...';
+   let clone = null;
+   let thermalStyle = null;
+   try {
+     let tries = 0;
+     while (!window.html2canvas && tries++ < 40) await new Promise(r => setTimeout(r, 150));
+     if (!window.html2canvas) throw new Error('Invoice capture library load nahi hui.');
+     clone = source.cloneNode(true);
+     clone.id = 'fnsPrintCapture';
+     clone.style.cssText = 'position:fixed;left:-10000px;top:0;width:'+(thermal?'72mm':'190mm')+';min-width:'+(thermal?'72mm':'0')+';max-width:none;margin:0;padding:'+(thermal?'2mm':'0')+';background:#fff;color:#000;box-shadow:none;border:0;display:block;overflow:visible;z-index:-1';
+     if (!thermal) {
+       // Keep the A4 invoice at the physical page top; strip inherited screen centering.
+       thermalStyle = document.createElement('style');
+       thermalStyle.textContent = '#fnsPrintCapture{display:block!important;position:static!important;left:auto!important;top:auto!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important;align-self:flex-start!important;justify-self:start!important;box-sizing:border-box!important}#fnsPrintCapture.receipt{margin:0!important;padding:0!important;min-height:0!important;height:auto!important;position:static!important;transform:none!important;top:auto!important}#fnsPrintCapture .receipt-head{margin-top:0!important;padding-top:0!important}';
+       document.head.appendChild(thermalStyle);
+     }
+     if (thermal) {
+       thermalStyle = document.createElement('style');
+       // Rebuild the narrow seven-column grid as a readable thermal receipt table.
+       const sourceTable = clone.querySelector('.receipt-item');
+       if (sourceTable) {
+         const rows = Array.from(sourceTable.querySelectorAll('tbody tr'));
+         const simple = document.createElement('table');
+         simple.className = 'receipt-item thermal-simple';
+         simple.innerHTML = '<thead><tr><th>ITEM</th><th>QTY</th><th>RATE</th><th>TOTAL</th></tr></thead><tbody></tbody>';
+         const body = simple.querySelector('tbody');
+         rows.forEach(function(row) {
+           const cells = Array.from(row.cells);
+           if (cells.length < 7) return;
+           const tr = document.createElement('tr');
+           [cells[1].textContent, cells[2].textContent, cells[4].textContent, cells[6].textContent].forEach(function(value) {
+             const td = document.createElement('td'); td.textContent = value.trim(); tr.appendChild(td);
+           });
+           body.appendChild(tr);
+         });
+         sourceTable.replaceWith(simple);
+       }
+       thermalStyle.textContent = '#fnsPrintCapture .receipt{width:100%!important;max-width:100%!important;min-width:0!important;font-size:10px!important;line-height:1.25!important}#fnsPrintCapture .receipt-item{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:3px 0!important}#fnsPrintCapture .receipt-item th,#fnsPrintCapture .receipt-item td{font-size:9px!important;padding:4px 2px!important;border:1px solid #000!important;overflow-wrap:anywhere;word-break:break-word}#fnsPrintCapture .receipt-item th:nth-child(1),#fnsPrintCapture .receipt-item td:nth-child(1){width:48%!important;text-align:left!important}#fnsPrintCapture .receipt-item th:nth-child(2),#fnsPrintCapture .receipt-item td:nth-child(2){width:12%!important}#fnsPrintCapture .receipt-item th:nth-child(3),#fnsPrintCapture .receipt-item td:nth-child(3){width:18%!important}#fnsPrintCapture .receipt-item th:nth-child(4),#fnsPrintCapture .receipt-item td:nth-child(4){width:22%!important}#fnsPrintCapture .receipt-meta{font-size:9px!important;grid-template-columns:1fr 1fr!important;gap:3px!important}#fnsPrintCapture .receipt-head img{width:54mm!important;max-width:100%!important;max-height:27mm!important;object-fit:contain}#fnsPrintCapture .receipt-foot{font-size:8px!important}#fnsPrintCapture .receipt-total{font-size:9px!important}';
+       document.head.appendChild(thermalStyle);
+     }
+     document.body.appendChild(clone);
+     const canvas = await window.html2canvas(clone, {scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:thermal?320:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
+     const imageData = canvas.toDataURL('image/png').split(',')[1];
+     if (!imageData) throw new Error('Invoice image create nahi hui.');
+     FnsPrinter.postMessage(JSON.stringify({action:thermal?'printReceipt':'printA4Receipt',imageData:imageData}));
+   } catch (e) {
+     window.__fnsThermalPrintPending = false;
+     FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:String(e && e.message || e)}));
+   } finally {
+     if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
+     if (thermalStyle && thermalStyle.parentNode) thermalStyle.parentNode.removeChild(thermalStyle);
    }
-   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-   // Reflow invoice content at thermal printable width before raster capture.
-   // Do not shrink a full A4 screenshot onto 80mm paper.
-   host=document.createElement('div');
-   host.style.cssText='position:fixed;left:-20000px;top:0;width:72mm;padding:0;margin:0;background:#fff;z-index:-1;display:block';
-   const page=source.cloneNode(true);
-   page.style.cssText='width:72mm!important;max-width:72mm!important;min-width:0!important;min-height:0;height:auto;margin:0;padding:0;background:#fff;box-sizing:border-box';
-   host.appendChild(page);document.body.appendChild(host);
-   await Promise.all(Array.from(page.querySelectorAll('img')).map(async im=>{try{if(!im.complete)await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});if(im.decode)await im.decode();}catch(_){}}));
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=await window.html2canvas(page,{backgroundColor:'#ffffff',scale:3,useCORS:true,allowTaint:false,logging:false,scrollX:0,scrollY:0});
-   const imageData=canvas.toDataURL('image/png').split(',')[1];
-   if(!imageData)throw new Error('A4 invoice image empty hai');
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData,sourceFormat:'A4'}));
-  }catch(e){
-   window.__fnsThermalPrintPending=false;
-   alert('A4 invoice conversion error: '+(e&&e.message?e.message:e));
-  }finally{
-   if(host&&host.parentNode)host.parentNode.removeChild(host);
-  }
  };
+ return true;
 })();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
@@ -294,7 +322,74 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         await _sendToPage({'connected': printerConnected, 'message': ok ? 'Test data printer ko bhej diya gaya.' : 'Printer ko data send nahi hua. Bluetooth session dobara check karein.'});
       } else if (action == 'captureError') {
         await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt capture nahi hui: ' + (data['message'] ?? 'Unknown error').toString()});
-      } else if (action == 'printReceipt') {
+      } else if (action == 'printA4Receipt') {
+        if (printerBusy) {
+          await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+          return;
+        }
+        printerBusy = true;
+        try {
+          final imageData = (data['imageData'] ?? '').toString();
+          if (imageData.isEmpty) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image data nahi mila.'});
+            return;
+          }
+          final imageBytes = base64Decode(imageData);
+          final invoiceImage = img.decodeImage(imageBytes);
+          if (invoiceImage == null) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image decode nahi hui.'});
+            return;
+          }
+          // Remove blank canvas space around the captured invoice before placing it
+          // at the physical top of the A4 page.
+          var minX = invoiceImage.width, minY = invoiceImage.height, maxX = -1, maxY = -1;
+          for (var y = 0; y < invoiceImage.height; y += 2) {
+            for (var x = 0; x < invoiceImage.width; x += 2) {
+              final pixel = invoiceImage.getPixel(x, y);
+              if (pixel.r < 245 || pixel.g < 245 || pixel.b < 245) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX < minX || maxY < minY) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice mein printable content nahi mila.'});
+            return;
+          }
+          minX = (minX - 12).clamp(0, invoiceImage.width - 1).toInt();
+          minY = (minY - 12).clamp(0, invoiceImage.height - 1).toInt();
+          maxX = (maxX + 12).clamp(0, invoiceImage.width - 1).toInt();
+          maxY = (maxY + 12).clamp(0, invoiceImage.height - 1).toInt();
+          final croppedInvoice = img.copyCrop(invoiceImage, x: minX, y: minY,
+            width: maxX - minX + 1, height: maxY - minY + 1);
+          final croppedBytes = Uint8List.fromList(img.encodePng(croppedInvoice));
+          final document = pw.Document();
+          document.addPage(pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Align(
+              alignment: pw.Alignment.topCenter,
+              child: pw.SizedBox(
+                width: 190 * PdfPageFormat.mm,
+                child: pw.Image(pw.MemoryImage(croppedBytes), fit: pw.BoxFit.fitWidth),
+              ),
+            ),
+          ));
+          final printed = await Printing.layoutPdf(
+            name: 'FNS POS Invoice',
+            onLayout: (_) async => document.save(),
+          );
+          await _sendToPage({
+            'connected': printerConnected,
+            'busy': false,
+            'message': printed ? 'A4 bill Android print dialog ko bhej diya gaya.' : 'A4 print cancel kar di gayi.',
+          });
+        } finally {
+          printerBusy = false;
+        }
+} else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
