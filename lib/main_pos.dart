@@ -197,53 +197,32 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   document.querySelectorAll('[data-fns-connect]').forEach(function(b){b.disabled=!!r.busy;});
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
- // Route the real invoice buttons to Android's native print bridge.
- // The hosted POS printBill() originally called only window.print(), so a
- // Bluetooth Classic printer never received an ESC/POS print request.
- window.printBill = async function(format) {
-   const thermal = format === 'thermal';
-   if (thermal && window.__fnsThermalPrintPending) return;
-   const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
-   if (!source) { alert('Invoice content nahi mila.'); return; }
-   if (thermal) window.__fnsThermalPrintPending = true;
-   const status = document.getElementById('fnsPrinterStatus');
-   if (status) status.textContent = thermal ? 'Bill 80mm thermal ke liye tayyar ho raha hai...' : 'A4 bill tayyar ho raha hai...';
-   let clone = null;
-   let thermalStyle = null;
-   try {
-     let tries = 0;
-     while (!window.html2canvas && tries++ < 40) await new Promise(r => setTimeout(r, 150));
-     if (!window.html2canvas) throw new Error('Invoice capture library load nahi hui.');
-     clone = source.cloneNode(true);
-     clone.id = 'fnsPrintCapture';
-     clone.style.cssText = 'position:fixed;left:-10000px;top:0;width:'+(thermal?'72mm':'190mm')+';min-width:'+(thermal?'72mm':'0')+';max-width:none;margin:0;padding:'+(thermal?'2mm':'0')+';background:#fff;color:#000;box-shadow:none;border:0;display:block;overflow:visible;z-index:-1';
-     if (!thermal) {
-       // Keep the A4 invoice at the physical page top; strip inherited screen centering.
-       thermalStyle = document.createElement('style');
-       thermalStyle.textContent = '#fnsPrintCapture{display:block!important;position:static!important;left:auto!important;top:auto!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important;align-self:flex-start!important;justify-self:start!important;box-sizing:border-box!important}#fnsPrintCapture.receipt{margin:0!important;padding:0!important;min-height:0!important;height:auto!important;position:static!important;transform:none!important;top:auto!important}#fnsPrintCapture .receipt-head{margin-top:0!important;padding-top:0!important}';
-       document.head.appendChild(thermalStyle);
-     }
-     if (thermal) {
-       thermalStyle = document.createElement('style');
-       // Preserve the complete seven-column FNS invoice on 80mm thermal paper.
-       // Do not silently replace Retail, T.P and Disc% with a simplified four-column table.
-       thermalStyle.textContent = '#fnsPrintCapture .receipt{width:100%!important;max-width:100%!important;min-width:0!important;font-size:10px!important;line-height:1.25!important;box-sizing:border-box!important}#fnsPrintCapture .receipt-item{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;margin:3px 0!important}#fnsPrintCapture .receipt-item th,#fnsPrintCapture .receipt-item td{font-size:8px!important;line-height:1.2!important;padding:3px 2px!important;border:1px solid #000!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}#fnsPrintCapture .receipt-item th:nth-child(4),#fnsPrintCapture .receipt-item td:nth-child(4),#fnsPrintCapture .receipt-item th:nth-child(5),#fnsPrintCapture .receipt-item td:nth-child(5),#fnsPrintCapture .receipt-item th:nth-child(6),#fnsPrintCapture .receipt-item td:nth-child(6){display:none!important}#fnsPrintCapture .receipt-item th:nth-child(1),#fnsPrintCapture .receipt-item td:nth-child(1){width:9%!important}#fnsPrintCapture .receipt-item th:nth-child(2),#fnsPrintCapture .receipt-item td:nth-child(2){width:49%!important;text-align:left!important}#fnsPrintCapture .receipt-item th:nth-child(3),#fnsPrintCapture .receipt-item td:nth-child(3){width:14%!important}#fnsPrintCapture .receipt-item th:nth-child(7),#fnsPrintCapture .receipt-item td:nth-child(7){width:28%!important}#fnsPrintCapture .receipt-meta{font-size:9px!important;grid-template-columns:1fr 1fr!important;gap:3px!important}#fnsPrintCapture .receipt-head img{width:48mm!important;max-width:100%!important;max-height:25mm!important;object-fit:contain}#fnsPrintCapture .receipt-foot{font-size:8px!important}#fnsPrintCapture .receipt-total{font-size:10px!important}';
-       document.head.appendChild(thermalStyle);
-     }
-     document.body.appendChild(clone);
-     const canvas = await window.html2canvas(clone, {scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:thermal?320:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
-     const imageData = canvas.toDataURL('image/png').split(',')[1];
-     if (!imageData) throw new Error('Invoice image create nahi hui.');
-     FnsPrinter.postMessage(JSON.stringify({action:thermal?'printReceipt':'printA4Receipt',imageData:imageData}));
-   } catch (e) {
-     window.__fnsThermalPrintPending = false;
-     FnsPrinter.postMessage(JSON.stringify({action:'captureError',message:String(e && e.message || e)}));
-   } finally {
-     if (clone && clone.parentNode) clone.parentNode.removeChild(clone);
-     if (thermalStyle && thermalStyle.parentNode) thermalStyle.parentNode.removeChild(thermalStyle);
+ // Send compact receipt text to native ESC/POS; no html2canvas bitmap capture.
+ window.printBill = function(format) {
+   if (format !== 'thermal') {
+     window.print();
+     return;
    }
+   if (window.__fnsThermalPrintPending) return;
+   const source = document.querySelector('#invoiceContent .receipt');
+   if (!source) { alert('Invoice content nahi mila.'); return; }
+   window.__fnsThermalPrintPending = true;
+   const lines = [];
+   const add = value => { const s=String(value||'').replace(/[\\r\\n]+/g,' ').trim(); if(s) lines.push(s); };
+   add(source.querySelector('.receipt-head h2')?.textContent || 'FNS TRADERS');
+   source.querySelectorAll('.receipt-meta > div').forEach(el=>add(el.textContent));
+   source.querySelectorAll('.receipt-item tbody tr').forEach((tr,index)=>{
+     const c=[...tr.querySelectorAll('td')].map(td=>td.textContent.trim());
+     if(c.length) { add((c[0]||String(index+1))+'. '+(c[1]||'Item')); add('QTY: '+(c[2]||'')+'  RETAIL: '+(c[3]||'')+'  TP: '+(c[4]||'')+'  DISC: '+(c[5]||'')+'  TOTAL: '+(c[6]||'')); }
+   });
+   source.querySelectorAll('.receipt-total > div, .receipt-total > b').forEach(el=>add(el.textContent));
+   add(source.querySelector('.receipt-foot')?.textContent);
+   if(!lines.length){window.__fnsThermalPrintPending=false;alert('Receipt content nahi mila.');return;}
+   const status=document.getElementById('fnsPrinterStatus');
+   if(status)status.textContent='Simple 80mm ESC/POS bill printer ko bheja ja raha hai...';
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceiptText',lines:lines}));
  };
- return true;
+
 })();
 """;
     try { await controller.runJavaScript(script); } catch (_) {}
@@ -372,7 +351,45 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         } finally {
           printerBusy = false;
         }
-} else if (action == 'printReceipt') {
+} else if (action == 'printReceiptText') {
+        if (printerBusy) {
+          await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
+          return;
+        }
+        printerBusy = true;
+        try {
+          if (!await _ensurePrinterConnected()) {
+            await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
+            return;
+          }
+          final lines = (data['lines'] as List? ?? const []).map((e) => e.toString().replaceAll(RegExp(r'[\\r\\n]+'), ' ').trim()).where((e) => e.isNotEmpty).toList();
+          if (lines.isEmpty) {
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Receipt text nahi mila.'});
+            return;
+          }
+          final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
+          final generator = Generator(PaperSize.mm80, profile);
+          final bytes = <int>[]..addAll(generator.reset());
+          for (var i = 0; i < lines.length; i++) {
+            final line = lines[i];
+            final isTitle = i == 0;
+            final isTotal = line.toUpperCase().startsWith('TOTAL:') || line.toUpperCase().startsWith('NET BALANCE:');
+            bytes.addAll(generator.text(line, styles: PosStyles(bold: isTitle || isTotal, width: isTitle ? PosTextSize.size2 : PosTextSize.size1, height: isTitle ? PosTextSize.size2 : PosTextSize.size1)));
+          }
+          bytes.addAll(generator.feed(2));
+          bytes.addAll([0x1D, 0x56, 0x00]);
+          var ok = true;
+          for (var offset = 0; offset < bytes.length; offset += 512) {
+            final end = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
+            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, end))).timeout(const Duration(seconds: 15), onTimeout: () => false);
+            if (!sent) { ok = false; break; }
+            await Future.delayed(const Duration(milliseconds: 35));
+          }
+          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Simple ESC/POS thermal bill send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
+        } finally {
+          printerBusy = false;
+        }
+      } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
