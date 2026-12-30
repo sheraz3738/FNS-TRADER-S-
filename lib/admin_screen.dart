@@ -434,27 +434,33 @@ class _AdminScreenState extends State<AdminScreen> {
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
-      // Simple compact 80mm receipt, matching the plain reference bill.
-      String cell(dynamic value, int width, {bool right = false}) {
-        var s = safe(value);
-        if (s.length > width) s = s.substring(0, width);
-        return right ? s.padLeft(width) : s.padRight(width);
+      // Boxed per-item layout for 80mm thermal paper. Each product is kept
+      // inside a clear border; detail fields stay on one horizontal line.
+      const boxWidth = 46;
+      final boxRule = '+' + List.filled(boxWidth, '-').join() + '+';
+      String boxLine(String value) {
+        var text = safe(value);
+        if (text.length > boxWidth) text = text.substring(0, boxWidth);
+        return '|' + text.padRight(boxWidth) + '|';
       }
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text(
-        cell('ITEM', 24) + cell('QTY', 5, right: true) +
-        cell('RATE', 8, right: true) + cell('TOTAL', 9, right: true),
-        styles: PosStyles(bold: true)));
-      bytes.addAll(generator.hr());
+      bytes.addAll(generator.text(boxRule));
+      bytes.addAll(generator.text(boxLine('ITEM / QTY / RETAIL / TP / DISC / AMOUNT'),
+          styles: PosStyles(bold: true)));
+      bytes.addAll(generator.text(boxRule));
       for (final item in items) {
-        final rate = (item['price'] ?? 0) as num;
-        bytes.addAll(generator.text(
-          cell(cleanFNSInvoiceItemName(item['name']), 24) +
-          cell(item['qty'] ?? 0, 5, right: true) +
-          cell(rate.toStringAsFixed(0), 8, right: true) +
-          cell(item['amount'] ?? 0, 9, right: true)));
+        final qty = item['qty'] ?? 0;
+        final retail = item['retailPrice'] ?? item['price'] ?? 0;
+        final rate = item['price'] ?? 0;
+        final tax = item['taxAmount'] ?? 0;
+        final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
+        final amount = item['amount'] ?? 0;
+        bytes.addAll(generator.text(boxRule));
+        bytes.addAll(generator.text(boxLine(cleanFNSInvoiceItemName(item['name'])),
+            styles: PosStyles(bold: true)));
+        bytes.addAll(generator.text(boxLine(
+          'Q:$qty  R:$retail  TP:$rate  TX:$tax  D:$disc  AMT:$amount')));
+        bytes.addAll(generator.text(boxRule));
       }
-      bytes.addAll(generator.hr());
       if (billDiscount + itemDiscounts > 0) {
         bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
         bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
