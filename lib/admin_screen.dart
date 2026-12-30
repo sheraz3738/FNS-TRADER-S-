@@ -414,24 +414,34 @@ class _AdminScreenState extends State<AdminScreen> {
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
+      // Compact fixed-width 80mm table: all invoice columns stay on one row.
+      String cell(dynamic value, int width, {bool right = false}) {
+        var s = safe(value);
+        if (s.length > width) s = s.substring(0, width);
+        return right ? s.padLeft(width) : s.padRight(width);
+      }
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('#  PRODUCT              QTY       AMOUNT', styles: PosStyles(bold: true)));
+      bytes.addAll(generator.text(
+        cell('S#', 3) + cell('PRODUCT', 12) + cell('QTY', 4, right: true) +
+        cell('RETL', 6, right: true) + cell('TP', 6, right: true) +
+        cell('DISC', 5, right: true) + cell('TOTAL', 8, right: true),
+        styles: PosStyles(bold: true)));
       bytes.addAll(generator.hr());
       for (var i = 0; i < items.length; i++) {
         final item = items[i];
-        final name = safe(cleanFNSInvoiceItemName(item['name']));
-        final qty = safe(item['qty'] ?? 0);
-        final amount = safe(item['amount'] ?? 0);
-        final chunks = <String>[];
-        for (var offset = 0; offset < name.length; offset += 28) {
-          chunks.add(name.substring(offset, (offset + 28).clamp(0, name.length)));
-        }
-        if (chunks.isEmpty) chunks.add('Item');
-        bytes.addAll(generator.text('${i + 1}. ${chunks.first}'));
-        for (final continuation in chunks.skip(1)) {
-          bytes.addAll(generator.text('   ${continuation}'));
-        }
-        bytes.addAll(generator.text('   QTY: ${qty}       ${amount}', styles: PosStyles(bold: true)));
+        final retail = (item['retailPrice'] ?? item['price'] ?? 0) as num;
+        final tp = (item['purchaseRate'] ?? item['price'] ?? 0) as num;
+        final price = (item['price'] ?? 0) as num;
+        final itemDiscount = (item['itemDiscount'] ?? 0) as num;
+        final disc = price > 0 ? '${(itemDiscount * 100 / price).toStringAsFixed(0)}%' : '0%';
+        bytes.addAll(generator.text(
+          cell(i + 1, 3, right: true) +
+          cell(cleanFNSInvoiceItemName(item['name']), 12) +
+          cell(item['qty'] ?? 0, 4, right: true) +
+          cell(retail.toStringAsFixed(0), 6, right: true) +
+          cell(tp.toStringAsFixed(0), 6, right: true) +
+          cell(disc, 5, right: true) +
+          cell(item['amount'] ?? 0, 8, right: true)));
       }
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('ITEMS: ${items.length}'));
@@ -440,8 +450,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (billDiscount > 0) bytes.addAll(generator.text('BILL DISCOUNT: ${money(billDiscount)}'));
       if (taxAmount > 0) bytes.addAll(generator.text('TAX: ${money(taxAmount)}'));
       bytes.addAll(generator.text('TOTAL: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
-      bytes.addAll(generator.text('OLD BALANCE: Rs. 0'));
-      bytes.addAll(generator.text('RECEIVED: ${money(paid)}'));
+      if (paid > 0) bytes.addAll(generator.text('RECEIVED: ${money(paid)}'));
       bytes.addAll(generator.text('NET BALANCE: ${money(total - paid)}', styles: PosStyles(bold: true)));
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Please check goods and expiry date. Thanks!', styles: PosStyles(align: PosAlign.center)));
