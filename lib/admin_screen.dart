@@ -450,7 +450,7 @@ class _AdminScreenState extends State<AdminScreen> {
       for (var i = 0; i < items.length; i++) {
         final item = items[i];
         final retail = (item['retailPrice'] ?? item['price'] ?? 0) as num;
-        final tp = (item['purchaseRate'] ?? item['price'] ?? 0) as num;
+        final tp = ((item['price'] ?? 0) as num) - ((item['itemDiscount'] ?? 0) as num);
         final price = (item['price'] ?? 0) as num;
         final itemDiscount = (item['itemDiscount'] ?? 0) as num;
         final disc = price > 0 ? '${(itemDiscount * 100 / price).toStringAsFixed(0)}%' : '0%';
