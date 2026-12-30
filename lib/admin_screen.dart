@@ -434,7 +434,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
-      // Compact fixed-width 80mm table: all invoice columns stay on one row.
+      // Simple compact 80mm receipt, matching the plain reference bill.
       String cell(dynamic value, int width, {bool right = false}) {
         var s = safe(value);
         if (s.length > width) s = s.substring(0, width);
@@ -442,38 +442,26 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text(
-        cell('S#', 3) + cell('PRODUCT', 12) + cell('QTY', 4, right: true) +
-        cell('RETL', 6, right: true) + cell('TP', 6, right: true) +
-        cell('DISC', 5, right: true) + cell('TOTAL', 8, right: true),
+        cell('ITEM', 24) + cell('QTY', 5, right: true) +
+        cell('RATE', 8, right: true) + cell('TOTAL', 9, right: true),
         styles: PosStyles(bold: true)));
       bytes.addAll(generator.hr());
-      for (var i = 0; i < items.length; i++) {
-        final item = items[i];
-        final retail = (item['retailPrice'] ?? item['price'] ?? 0) as num;
-        final tp = ((item['price'] ?? 0) as num) - ((item['itemDiscount'] ?? 0) as num);
-        final price = (item['price'] ?? 0) as num;
-        final itemDiscount = (item['itemDiscount'] ?? 0) as num;
-        final disc = price > 0 ? '${(itemDiscount * 100 / price).toStringAsFixed(0)}%' : '0%';
+      for (final item in items) {
+        final rate = (item['price'] ?? 0) as num;
         bytes.addAll(generator.text(
-          cell(i + 1, 3, right: true) +
-          cell(cleanFNSInvoiceItemName(item['name']), 12) +
-          cell(item['qty'] ?? 0, 4, right: true) +
-          cell(retail.toStringAsFixed(0), 6, right: true) +
-          cell(tp.toStringAsFixed(0), 6, right: true) +
-          cell(disc, 5, right: true) +
-          cell(item['amount'] ?? 0, 8, right: true)));
+          cell(cleanFNSInvoiceItemName(item['name']), 24) +
+          cell(item['qty'] ?? 0, 5, right: true) +
+          cell(rate.toStringAsFixed(0), 8, right: true) +
+          cell(item['amount'] ?? 0, 9, right: true)));
       }
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('ITEMS: ${items.length}'));
-      bytes.addAll(generator.text('SUBTOTAL: ${money(billSubtotal)}'));
-      if (itemDiscounts > 0) bytes.addAll(generator.text('ITEM DISCOUNT: ${money(itemDiscounts)}'));
-      if (billDiscount > 0) bytes.addAll(generator.text('BILL DISCOUNT: ${money(billDiscount)}'));
-      if (taxAmount > 0) bytes.addAll(generator.text('TAX: ${money(taxAmount)}'));
-      bytes.addAll(generator.text('TOTAL: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
-      if (paid > 0) bytes.addAll(generator.text('RECEIVED: ${money(paid)}'));
-      bytes.addAll(generator.text('NET BALANCE: ${money(total - paid)}', styles: PosStyles(bold: true)));
+      if (billDiscount + itemDiscounts > 0) {
+        bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
+        bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
+      }
+      bytes.addAll(generator.text('Total: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Please check goods and expiry date. Thanks!', styles: PosStyles(align: PosAlign.center)));
+      bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.feed(2));
       bytes.addAll([0x1D, 0x56, 0x00]);
       var printed = true;
