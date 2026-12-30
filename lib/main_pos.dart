@@ -226,7 +226,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      return;
    }
    if (window.__fnsThermalPrintPending) return;
-   const source = document.querySelector('#invoiceContent .receipt');
+   const source = document.querySelector('#invoiceContent .receipt-thermal') || document.querySelector('#invoiceContent .receipt');
    if (!source) { alert('Invoice content nahi mila.'); return; }
    window.__fnsThermalPrintPending = true;
    const lines = [];
@@ -240,17 +240,22 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      const rule='+'+'-'.repeat(boxWidth)+'+';
      const boxLine=value=>{let s=String(value||'').replace(/[\\r\\n]+/g,' ').trim();if(s.length>boxWidth)s=s.slice(0,boxWidth);return '|'+s.padEnd(boxWidth,' ')+'|';};
      add(rule);
-     add(boxLine('ITEM / QTY / RETAIL / TP / DISC / AMOUNT'));
-     add(rule);
-     rows.forEach((tr,index)=>{
-       const c=[...tr.querySelectorAll('td')].map(td=>td.textContent.trim());
-       if(c.length>=7){
+     if(rows.length){
+       add(boxLine(rows[0].textContent));
+       add(rule);
+     }
+     for(let index=1;index<rows.length;index++){
+       const tr=rows[index];
+       if(tr.classList.contains('product-name-row')){
+         const name=tr.textContent.trim();
+         const detail=rows[index+1] && rows[index+1].classList.contains('product-detail-row')
+           ? rows[index+1].textContent.trim() : '';
+         add(boxLine(name));
+         if(detail)add(boxLine(detail));
          add(rule);
-         add(boxLine(c[1]||'Item'));
-         add(boxLine('Q:'+c[2]+'  R:'+c[3]+'  TP:'+c[4]+'  D:'+c[5]+'  AMT:'+c[6]));
-         add(rule);
+         if(detail)index++;
        }
-     });
+     }
    }
    source.querySelectorAll('.receipt-total > div, .receipt-total > b').forEach(el=>add(el.textContent));
    add(source.querySelector('.receipt-foot')?.textContent);
