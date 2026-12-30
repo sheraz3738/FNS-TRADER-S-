@@ -233,15 +233,20 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const add = value => { const s=String(value||'').replace(/[\r\n]+/g,' ').trim(); if(s) lines.push(s); };
    add(source.querySelector('.receipt-head h2')?.textContent || 'FNS TRADERS');
    source.querySelectorAll('.receipt-meta > div').forEach(el=>add(el.textContent));
-   source.querySelectorAll('.receipt-item tbody tr').forEach((tr,index)=>{
-     const c=[...tr.querySelectorAll('td')].map(td=>td.textContent.trim());
-     if(c.length) { add((c[0]||String(index+1))+'. '+(c[1]||'Item')); add('QTY: '+(c[2]||'')+'  RETAIL: '+(c[3]||'')+'  TP: '+(c[4]||'')+'  DISC: '+(c[5]||'')+'  TOTAL: '+(c[6]||'')); }
-   });
+   const table=source.querySelector('.receipt-item');
+   if(table){
+     const rows=[...table.querySelectorAll('tbody tr')];
+     const widths=[3,12,4,6,6,5,8];
+     const fit=(v,w,right)=>{let s=String(v||'').replace(/[\\r\\n]+/g,' ').trim();if(s.length>w)s=s.slice(0,w);return right?s.padStart(w,' '):s.padEnd(w,' ');};
+     const row=(c)=>widths.map((w,i)=>fit(c[i]||'',w,i!==1)).join('');
+     add(row(['S#','PRODUCT','QTY','RETL','TP','DISC','TOTAL']));
+     rows.forEach((tr,index)=>{const c=[...tr.querySelectorAll('td')].map(td=>td.textContent.trim());if(c.length>=7)add(row([c[0]||String(index+1),c[1]||'Item',c[2],c[3],c[4],c[5],c[6]]));});
+   }
    source.querySelectorAll('.receipt-total > div, .receipt-total > b').forEach(el=>add(el.textContent));
    add(source.querySelector('.receipt-foot')?.textContent);
    if(!lines.length){window.__fnsThermalPrintPending=false;alert('Receipt content nahi mila.');return;}
    const status=document.getElementById('fnsPrinterStatus');
-   if(status)status.textContent='Simple 80mm ESC/POS bill printer ko bheja ja raha hai...';
+   if(status)status.textContent='80mm ESC/POS column-wise invoice printer ko bheja ja raha hai...';
    FnsPrinter.postMessage(JSON.stringify({action:'printReceiptText',lines:lines}));
  };
 
