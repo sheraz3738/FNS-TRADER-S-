@@ -405,6 +405,26 @@ class _AdminScreenState extends State<AdminScreen> {
       final bytes = <int>[]..addAll(generator.reset());
       String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
       String money(dynamic value) => 'Rs. ${value ?? 0}';
+      // Preserve the store's original logo on the thermal receipt when available.
+      Uint8List? thermalLogoBytes;
+      try {
+        if (logoUrl.trim().isNotEmpty) {
+          thermalLogoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024);
+        }
+      } catch (_) {}
+      if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
+        try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      }
+      if (thermalLogoBytes != null && thermalLogoBytes.isNotEmpty) {
+        try {
+          final decodedLogo = img.decodeImage(thermalLogoBytes);
+          if (decodedLogo != null) {
+            final logoWidth = decodedLogo.width > 360 ? 360 : decodedLogo.width;
+            final thermalLogo = img.copyResize(decodedLogo, width: logoWidth);
+            bytes.addAll(generator.image(thermalLogo, align: PosAlign.center));
+          }
+        } catch (_) {}
+      }
       bytes.addAll(generator.text(businessName, styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2, height: PosTextSize.size2)));
       if (legalName.trim().isNotEmpty) bytes.addAll(generator.text(legalName, styles: PosStyles(align: PosAlign.center, bold: true)));
       if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
