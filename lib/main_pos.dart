@@ -240,21 +240,16 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      const rule='+'+'-'.repeat(boxWidth)+'+';
      const boxLine=value=>{let s=String(value||'').replace(/[\\r\\n]+/g,' ').trim();if(s.length>boxWidth)s=s.slice(0,boxWidth);return '|'+s.padEnd(boxWidth,' ')+'|';};
      add(rule);
-     if(rows.length){
-       add(boxLine(rows[0].textContent));
-       add(rule);
-     }
-     for(let index=1;index<rows.length;index++){
+     for(let index=0;index<rows.length;index++){
        const tr=rows[index];
-       if(tr.classList.contains('product-name-row')){
-         const name=tr.textContent.trim();
-         const detail=rows[index+1] && rows[index+1].classList.contains('product-detail-row')
-           ? rows[index+1].textContent.trim() : '';
-         add(boxLine(name));
-         if(detail)add(boxLine(detail));
-         add(rule);
-         if(detail)index++;
-       }
+       if(!tr.classList.contains('product-name-row')) continue;
+       const name=tr.textContent.trim();
+       const detail=rows[index+1] && rows[index+1].classList.contains('product-detail-row')
+         ? rows[index+1].textContent.trim() : '';
+       add(boxLine(name));
+       if(detail)add(boxLine(detail));
+       add(rule);
+       if(detail)index++;
      }
    }
    source.querySelectorAll('.receipt-total > div, .receipt-total > b').forEach(el=>add(el.textContent));
