@@ -444,10 +444,11 @@ class _AdminScreenState extends State<AdminScreen> {
         return '|' + text.padRight(boxWidth) + '|';
       }
       bytes.addAll(generator.text(boxRule));
-      bytes.addAll(generator.text(boxLine('ITEM / QTY / RETAIL / TP / DISC / AMOUNT'),
+      bytes.addAll(generator.text(boxLine('S.NO / QTY / RETAIL / TP / TAX / DISC / AMOUNT'),
           styles: PosStyles(bold: true)));
       bytes.addAll(generator.text(boxRule));
-      for (final item in items) {
+      for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
+        final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
         final retail = item['retailPrice'] ?? item['price'] ?? 0;
         final rate = item['price'] ?? 0;
@@ -455,10 +456,10 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
         final amount = item['amount'] ?? 0;
         bytes.addAll(generator.text(boxRule));
-        bytes.addAll(generator.text(boxLine(cleanFNSInvoiceItemName(item['name'])),
+        bytes.addAll(generator.text(boxLine('${itemIndex + 1}. ${cleanFNSInvoiceItemName(item['name'])}'),
             styles: PosStyles(bold: true)));
         bytes.addAll(generator.text(boxLine(
-          'Q:$qty  R:$retail  TP:$rate  TX:$tax  D:$disc  AMT:$amount')));
+          'Q:$qty R:$retail TP:$rate TX:$tax D:$disc AMT:$amount')));
         bytes.addAll(generator.text(boxRule));
       }
       if (billDiscount + itemDiscounts > 0) {
@@ -468,7 +469,7 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('Total: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.feed(2));
+      bytes.addAll(generator.feed(0));
       bytes.addAll([0x1D, 0x56, 0x00]);
       var printed = true;
       for (var offset = 0; offset < bytes.length; offset += 512) {
