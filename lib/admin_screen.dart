@@ -419,7 +419,19 @@ class _AdminScreenState extends State<AdminScreen> {
         try {
           final decodedLogo = img.decodeImage(thermalLogoBytes);
           if (decodedLogo != null) {
-            final thermalLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 480 ? 480 : decodedLogo.width);
+            // Use a moderate print width and hard black/white pixels so small
+            // lettering in the source logo stays crisp on a thermal head.
+            final thermalLogo = img.copyResize(decodedLogo,
+              width: decodedLogo.width > 384 ? 384 : decodedLogo.width,
+              interpolation: img.Interpolation.linear);
+            for (var y = 0; y < thermalLogo.height; y++) {
+              for (var x = 0; x < thermalLogo.width; x++) {
+                final pixel = thermalLogo.getPixel(x, y);
+                final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
+                final value = luminance < 200 ? 0 : 255;
+                thermalLogo.setPixelRgb(x, y, value, value, value);
+              }
+            }
             bytes.addAll(generator.image(thermalLogo, align: PosAlign.center));
           }
         } catch (_) {}
