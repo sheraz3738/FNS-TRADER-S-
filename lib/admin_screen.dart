@@ -424,45 +424,41 @@ class _AdminScreenState extends State<AdminScreen> {
           }
         } catch (_) {}
       }
-      bytes.addAll(generator.text(businessName, styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2, height: PosTextSize.size2)));
-      if (legalName.trim().isNotEmpty) bytes.addAll(generator.text(legalName, styles: PosStyles(align: PosAlign.center, bold: true)));
+      final storeTitle = businessName.trim().toUpperCase() == 'FNS TRADERS'
+          ? 'SHERAZ MEDICAL & GENERAL STORE'
+          : businessName.trim();
+      if (storeTitle.isNotEmpty) {
+        bytes.addAll(generator.text(storeTitle, styles: PosStyles(align: PosAlign.center, bold: true)));
+      }
       if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
-      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text('Phone: ${businessPhone}', styles: PosStyles(align: PosAlign.center)));
+      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text(businessPhone, styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('Bill: ${invoiceNo}'));
+      bytes.addAll(generator.text('Bill: $invoiceNo'));
       bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
       bytes.addAll(generator.hr());
       bytes.addAll(generator.row([
-        PosColumn(text: 'S.NO', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'QTY', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'TAX', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'DISC', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'AMOUNT', width: 8, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'ITEM', width: 6, styles: PosStyles(bold: true, align: PosAlign.left)),
+        PosColumn(text: 'QTY', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'RATE', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'TOTAL', width: 2, styles: PosStyles(bold: true, align: PosAlign.right)),
       ]));
       bytes.addAll(generator.hr());
       for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
         final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
-        final retail = item['retailPrice'] ?? item['price'] ?? 0;
-        // TP is the stored purchase/trade rate; sale price is not TP.
-        final rate = item['tpAmount'] ?? item['purchaseTpAmount'] ?? item['tpRate'] ?? item['purchaseRate'] ?? item['tradePrice'] ?? 0;
-        final tax = item['taxAmount'] ?? 0;
-        final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
+        final rate = item['price'] ?? item['retailPrice'] ?? 0;
         final amount = item['amount'] ?? 0;
-        bytes.addAll(generator.text('${itemIndex + 1}. ${safe(cleanFNSInvoiceItemName(item['name']))}', styles: PosStyles(bold: true)));
-        bytes.addAll(generator.text('(Retail: $retail)  (TP: $rate)', styles: PosStyles(align: PosAlign.left)));
         bytes.addAll(generator.row([
-          PosColumn(text: '${itemIndex + 1}', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$qty', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$tax', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$disc', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$amount', width: 8, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: safe(cleanFNSInvoiceItemName(item['name'])), width: 6, styles: PosStyles(align: PosAlign.left)),
+          PosColumn(text: '$qty', width: 2, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$amount', width: 2, styles: PosStyles(align: PosAlign.right)),
         ]));
-        bytes.addAll(generator.hr());
       }
+      bytes.addAll(generator.hr());
       if (billDiscount + itemDiscounts > 0) {
         bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
         bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
