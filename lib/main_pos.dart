@@ -238,9 +238,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      clone.id='fnsThermalPrintCapture';
      clone.style.cssText='position:fixed;left:-10000px;top:0;width:72mm;min-width:72mm;max-width:72mm;margin:0;padding:0;background:#fff;color:#000;display:block!important;visibility:visible;overflow:visible;z-index:-1';
      style=document.createElement('style');
-     style.textContent='#fnsThermalPrintCapture{display:block!important;visibility:visible!important;width:72mm!important;min-width:72mm!important;max-width:72mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.2!important}#fnsThermalPrintCapture .receipt-head img{max-width:42mm!important;height:auto!important}';
+     style.textContent='#fnsThermalPrintCapture{display:block!important;visibility:visible!important;width:72mm!important;min-width:72mm!important;max-width:72mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.2!important}#fnsThermalPrintCapture .receipt-head img{width:48mm!important;max-width:48mm!important;max-height:30mm!important;height:auto!important;object-fit:contain!important;image-rendering:auto!important}#fnsThermalPrintCapture .receipt-total{margin-top:12px!important}';
      document.head.appendChild(style);document.body.appendChild(clone);
-     const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:320,windowHeight:Math.max(1200,clone.scrollHeight+100)});
+     await Promise.all(Array.from(clone.querySelectorAll('img'),img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));
+     const canvas=await window.html2canvas(clone,{scale:4,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:320,windowHeight:Math.max(1200,clone.scrollHeight+100)});
      const imageData=canvas.toDataURL('image/png').split(',')[1];
      if(!imageData)throw new Error('Thermal bill image create nahi hui.');
      const status=document.getElementById('fnsPrinterStatus');
