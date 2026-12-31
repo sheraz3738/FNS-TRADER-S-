@@ -232,7 +232,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    const lines = [];
    const add = value => { const s=String(value||'').replace(/[\r\n]+/g,' ').trim(); if(s) lines.push(s); };
    add(source.querySelector('.receipt-head h2')?.textContent || 'FNS TRADERS');
+   source.querySelectorAll('.receipt-head > div').forEach(el=>add(el.textContent));
    source.querySelectorAll('.receipt-meta > div').forEach(el=>add(el.textContent));
+   let logoData=null;const logoEl=source.querySelector('.receipt-head img');
+   if(logoEl&&logoEl.complete&&logoEl.naturalWidth){try{const canvas=document.createElement('canvas');canvas.width=logoEl.naturalWidth;canvas.height=logoEl.naturalHeight;canvas.getContext('2d').drawImage(logoEl,0,0);logoData=canvas.toDataURL('image/png').split(',')[1];}catch(_){}}
    const table=source.querySelector('.receipt-item');
    if(table){
      const rows=[...table.querySelectorAll('tbody tr')];
@@ -257,7 +260,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
    if(!lines.length){window.__fnsThermalPrintPending=false;alert('Receipt content nahi mila.');return;}
    const status=document.getElementById('fnsPrinterStatus');
    if(status)status.textContent='80mm ESC/POS column-wise invoice printer ko bheja ja raha hai...';
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceiptText',lines:lines}));
+   FnsPrinter.postMessage(JSON.stringify({action:'printReceiptText',lines:lines,logoData:logoData}));
  };
 
 })();
@@ -407,6 +410,16 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
           final generator = Generator(PaperSize.mm80, profile);
           final bytes = <int>[]..addAll(generator.reset());
+          final logoData = (data['logoData'] ?? '').toString();
+          if (logoData.isNotEmpty) {
+            try {
+              final decodedLogo = img.decodeImage(base64Decode(logoData));
+              if (decodedLogo != null) {
+                final resizedLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 360 ? 360 : decodedLogo.width);
+                bytes.addAll(generator.image(resizedLogo, align: PosAlign.center));
+              }
+            } catch (_) {}
+          }
           for (var i = 0; i < lines.length; i++) {
             final line = lines[i];
             final isTitle = i == 0;
