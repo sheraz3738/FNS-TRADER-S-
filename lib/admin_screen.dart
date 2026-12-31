@@ -422,7 +422,7 @@ class _AdminScreenState extends State<AdminScreen> {
             // Use a moderate print width and hard black/white pixels so small
             // lettering in the source logo stays crisp on a thermal head.
             final thermalLogo = img.copyResize(decodedLogo,
-              width: decodedLogo.width > 384 ? 384 : decodedLogo.width,
+              width: 448,
               interpolation: img.Interpolation.linear);
             for (var y = 0; y < thermalLogo.height; y++) {
               for (var x = 0; x < thermalLogo.width; x++) {
