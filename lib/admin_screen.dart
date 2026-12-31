@@ -449,7 +449,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
         final retail = item['retailPrice'] ?? item['price'] ?? 0;
-        final rate = item['price'] ?? 0;
+        // TP is the stored purchase/trade rate; sale price is not TP.\n        final rate = item['purchaseRate'] ?? item['tpRate'] ?? item['tradePrice'] ?? 0;
         final tax = item['taxAmount'] ?? 0;
         final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
         final amount = item['amount'] ?? 0;
