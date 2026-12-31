@@ -435,22 +435,25 @@ class _AdminScreenState extends State<AdminScreen> {
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
+      // Keep all four thermal columns on one fixed 80mm line.
       bytes.addAll(generator.row([
-        PosColumn(text: 'ITEM', width: 6, styles: PosStyles(bold: true, align: PosAlign.left)),
+        PosColumn(text: 'ITEM', width: 5, styles: PosStyles(bold: true, align: PosAlign.left)),
         PosColumn(text: 'QTY', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'RATE', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'TOTAL', width: 2, styles: PosStyles(bold: true, align: PosAlign.right)),
+        PosColumn(text: 'RATE', width: 2, styles: PosStyles(bold: true, align: PosAlign.right)),
+        PosColumn(text: 'TOTAL', width: 3, styles: PosStyles(bold: true, align: PosAlign.right)),
       ]));
       for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
         final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
         final rate = item['price'] ?? item['retailPrice'] ?? 0;
         final amount = item['amount'] ?? 0;
+        final itemName = safe(cleanFNSInvoiceItemName(item['name']));
+        final compactName = itemName.length > 18 ? itemName.substring(0, 18) : itemName;
         bytes.addAll(generator.row([
-          PosColumn(text: safe(cleanFNSInvoiceItemName(item['name'])), width: 6, styles: PosStyles(align: PosAlign.left)),
+          PosColumn(text: compactName, width: 5, styles: PosStyles(align: PosAlign.left)),
           PosColumn(text: '$qty', width: 2, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$amount', width: 2, styles: PosStyles(align: PosAlign.right)),
+          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.right)),
+          PosColumn(text: '$amount', width: 3, styles: PosStyles(align: PosAlign.right)),
         ]));
       }
       if (billDiscount + itemDiscounts > 0) {
