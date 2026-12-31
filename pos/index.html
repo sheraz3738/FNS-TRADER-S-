@@ -54,7 +54,7 @@ function setLoginMessage(t){const el=document.getElementById('cloudLoginMessage'
 function ensureRecordIds(){['products','sales','purchases','expenses','payments'].forEach(k=>db[k]=(db[k]||[]).map((x,i)=>({...x,id:String(x.id||('POS-'+k[0].toUpperCase()+'-'+Date.now()+'-'+i))})))}
 function colRef(k){return cloudDb.collection('pos_workspaces').doc(cloudUser.uid).collection(k)}
 function cloudWithTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timeout. Internet aur Firebase connection check karein.')),ms)})]).finally(()=>clearTimeout(timer))}
-async function cloudLogin(){
+async async function cloudLogin(){
  if(cloudLoginInFlight)return;
  cloudLoginInFlight=true;
  const email=(document.getElementById('cloudEmail')?.value||'').trim();
