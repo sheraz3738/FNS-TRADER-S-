@@ -435,16 +435,18 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           maxY = (maxY + 8).clamp(0, receiptImage.height - 1).toInt();
           final cropped = img.copyCrop(receiptImage, x: minX, y: minY,
             width: maxX - minX + 1, height: maxY - minY + 1);
-          for (var y = 0; y < cropped.height; y++) {
-            for (var x = 0; x < cropped.width; x++) {
-              final pixel = cropped.getPixel(x, y);
-              final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
-              final value = luminance < 220 ? 0 : 255;
-              cropped.setPixelRgb(x, y, value, value, value);
-            }
-          }
+          // Resize first, then apply a final black/white threshold. Thresholding before
+          // interpolation creates grey anti-aliased edges that can print fuzzy on ESC/POS.
           final thermalImage = img.copyResize(cropped, width: 576,
             interpolation: img.Interpolation.linear);
+          for (var y = 0; y < thermalImage.height; y++) {
+            for (var x = 0; x < thermalImage.width; x++) {
+              final pixel = thermalImage.getPixel(x, y);
+              final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
+              final value = luminance < 190 ? 0 : 255;
+              thermalImage.setPixelRgb(x, y, value, value, value);
+            }
+          }
           bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           bytes.addAll(generator.feed(0));
           // Cut exactly after the final rendered receipt line; unsupported cutters ignore this command.
