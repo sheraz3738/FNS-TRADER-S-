@@ -243,6 +243,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      const rule='+'+'-'.repeat(boxWidth)+'+';
      const boxLine=value=>{let s=String(value||'').replace(/[\\r\\n]+/g,' ').trim();if(s.length>boxWidth)s=s.slice(0,boxWidth);return '|'+s.padEnd(boxWidth,' ')+'|';};
      add(rule);
+     add(boxLine('S.NO / QTY / RETAIL / TP / TAX / DISC / AMOUNT'));
+     add(rule);
      for(let index=0;index<rows.length;index++){
        const tr=rows[index];
        if(!tr.classList.contains('product-name-row')) continue;
