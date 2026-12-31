@@ -430,20 +430,17 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
       if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text(businessPhone, styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Bill: $invoiceNo'));
       bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
-      bytes.addAll(generator.hr());
       bytes.addAll(generator.row([
         PosColumn(text: 'ITEM', width: 6, styles: PosStyles(bold: true, align: PosAlign.left)),
         PosColumn(text: 'QTY', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
         PosColumn(text: 'RATE', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
         PosColumn(text: 'TOTAL', width: 2, styles: PosStyles(bold: true, align: PosAlign.right)),
       ]));
-      bytes.addAll(generator.hr());
       for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
         final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
@@ -456,7 +453,6 @@ class _AdminScreenState extends State<AdminScreen> {
           PosColumn(text: '$amount', width: 2, styles: PosStyles(align: PosAlign.right)),
         ]));
       }
-      bytes.addAll(generator.hr());
       if (billDiscount + itemDiscounts > 0) {
         bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
         bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
@@ -466,7 +462,6 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.text('Total Balance: ${money(oldBalance + total)}'));
       bytes.addAll(generator.text('Cash Received: ${money(paid)}'));
       bytes.addAll(generator.text('Net Balance: ${money(oldBalance + total - paid)}', styles: PosStyles(bold: true)));
-      bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.feed(0));
       bytes.addAll([0x1D, 0x56, 0x00]);
