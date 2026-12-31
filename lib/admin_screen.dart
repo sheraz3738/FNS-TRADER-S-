@@ -342,6 +342,7 @@ class _AdminScreenState extends State<AdminScreen> {
     double taxPercent = 0,
     int taxAmount = 0,
     int paid = 0,
+    int oldBalance = 0,
     String logoUrl = '',
     String customerName = '',
     String customerPhone = '',
@@ -467,6 +468,10 @@ class _AdminScreenState extends State<AdminScreen> {
         bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
       }
       bytes.addAll(generator.text('Total: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
+      bytes.addAll(generator.text('Old Balance: ${money(oldBalance)}'));
+      bytes.addAll(generator.text('Total Balance: ${money(oldBalance + total)}'));
+      bytes.addAll(generator.text('Cash Received: ${money(paid)}'));
+      bytes.addAll(generator.text('Net Balance: ${money(oldBalance + total - paid)}', styles: PosStyles(bold: true)));
       bytes.addAll(generator.hr());
       bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.feed(0));
@@ -695,6 +700,7 @@ class _AdminScreenState extends State<AdminScreen> {
           billSubtotal: subtotalValue.toInt(), itemDiscounts: itemDiscValue.toInt(),
           billDiscount: billDiscValue.toInt(), total: totalValue.toInt(),
           paid: ((invoice['paid'] ?? 0) as num).toInt(),
+          oldBalance: ((invoice['oldBalance'] ?? 0) as num).toInt(),
           customerName: (invoice['customerName'] ?? '').toString(),
           customerPhone: (invoice['phone'] ?? '').toString(),
           customerAddress: (invoice['address'] ?? '').toString(),
