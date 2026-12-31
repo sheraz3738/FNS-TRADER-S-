@@ -44,7 +44,43 @@ function cloudMessage(t,error=false){const el=document.getElementById('cloudStat
 function setLoginMessage(t){const el=document.getElementById('cloudLoginMessage');if(el)el.textContent=t}
 function ensureRecordIds(){['products','sales','purchases','expenses','payments'].forEach(k=>db[k]=(db[k]||[]).map((x,i)=>({...x,id:String(x.id||('POS-'+k[0].toUpperCase()+'-'+Date.now()+'-'+i))})))}
 function colRef(k){return cloudDb.collection('pos_workspaces').doc(cloudUser.uid).collection(k)}
-async function cloudLogin(){if(cloudLoginInFlight)return;cloudLoginInFlight=true;const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;const btn=document.getElementById('cloudLoginBtn');try{if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length||!cloudDb)throw new Error('Firebase initialize nahi hua. Internet check karke app dobara kholein.');btn.disabled=true;btn.textContent='Please wait...';setLoginMessage('Login request bheji ja rahi hai...');cloudMessage('POS login ho raha hai...');let user=firebase.auth().currentUser;if(!user){if(!email||!password)throw new Error('Email aur password dono likhein.');const credential=await firebase.auth().signInWithEmailAndPassword(email,password);user=credential.user}if(!user)throw new Error('Firebase ne user session return nahi ki.');setLoginMessage('Login successful. POS data sync ho raha hai...');await beginCloudSync(user);document.getElementById('cloudLogin').style.display='none';setLoginMessage('Login aur cloud sync complete.')}catch(e){const code=(e&&e.code)||'unknown',msg=(e&&e.message)||'Unknown login/sync error';setLoginMessage('Login/Sync error ('+code+'): '+msg);cloudMessage('Login/Sync failed: '+msg,true);document.getElementById('cloudLogin').style.display='flex'}finally{cloudLoginInFlight=false;if(btn){btn.disabled=false;btn.textContent='Login & Sync Data'}}}
+function cloudWithTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timeout. Internet aur Firebase connection check karein.')),ms)})]).finally(()=>clearTimeout(timer))}
+async function cloudLogin(){
+ if(cloudLoginInFlight)return;
+ cloudLoginInFlight=true;
+ const email=(document.getElementById('cloudEmail')?.value||'').trim();
+ const password=document.getElementById('cloudPassword')?.value||'';
+ const btn=document.getElementById('cloudLoginBtn');
+ const overlay=document.getElementById('cloudLogin');
+ try{
+  if(btn){btn.disabled=true;btn.textContent='Please wait...'}
+  setLoginMessage('Firebase connection check ho raha hai...');
+  cloudMessage('POS login ho raha hai...');
+  if(typeof firebase==='undefined'||!firebase.apps||!firebase.apps.length||!cloudDb)throw new Error('Firebase SDK load nahi hua. Internet ON karke app dobara kholein.');
+  let user=firebase.auth().currentUser;
+  if(!user){
+   if(!email||!password)throw new Error('Email aur password dono likhein.');
+   setLoginMessage('Login request bheji ja rahi hai...');
+   const credential=await cloudWithTimeout(firebase.auth().signInWithEmailAndPassword(email,password),20000,'Firebase login');
+   user=credential.user;
+  }
+  if(!user)throw new Error('Firebase ne user session return nahi ki.');
+  setLoginMessage('Login ho gaya. POS data sync ho raha hai; please wait...');
+  cloudMessage('POS data sync ho raha hai...');
+  await cloudWithTimeout(beginCloudSync(user),30000,'POS cloud sync');
+  if(overlay)overlay.style.display='none';
+  setLoginMessage('Login aur cloud sync complete.');
+  cloudMessage('Cloud: Data synced ✓');
+ }catch(e){
+  const code=(e&&e.code)||'unknown',msg=(e&&e.message)||'Unknown login/sync error';
+  setLoginMessage('Login/Sync error ('+code+'): '+msg);
+  cloudMessage('Login/Sync failed: '+msg,true);
+  if(overlay)overlay.style.display='flex';
+ }finally{
+  cloudLoginInFlight=false;
+  if(btn){btn.disabled=false;btn.textContent='Login & Sync Data'}
+ }
+}
 async function performCloudSync(user){cloudUnsubs.forEach(u=>u());cloudUnsubs=[];cloudUser=user;cloudReady=false;cloudMessage('Cloud: Purana data check ho raha hai...');ensureRecordIds();const keys=['products','sales','purchases','expenses','payments'];let cloudCount=0;for(const k of keys){const snap=await colRef(k).get();cloudCount+=snap.size;const remote=snap.docs.map(d=>({...d.data(),id:d.id}));const map=new Map((db[k]||[]).map(x=>[String(x.id),x]));remote.forEach(x=>map.set(String(x.id),x));db[k]=Array.from(map.values())}
 const settingsSnap=await colRef('settings').doc('main').get();if(settingsSnap.exists){const localSettings={...db.settings},remoteSettings=settingsSnap.data()||{},localStamp=Number(localSettings.updatedAt||0),remoteStamp=Number(remoteSettings.updatedAt||0);const localCustom=(!!localSettings.name&&localSettings.name!=="FNS TRADER'S")||!!localSettings.address||!!localSettings.phone;const remoteCustom=(!!remoteSettings.name&&remoteSettings.name!=="FNS TRADER'S")||!!remoteSettings.address||!!remoteSettings.phone;if(localStamp>remoteStamp||(!remoteCustom&&localCustom))db.settings=localSettings;else db.settings={...localSettings,...remoteSettings}}localStorage.setItem(KEY,JSON.stringify(db));renderAll();
 cloudReady=true;await pushCloudData();for(const k of keys){const unsub=colRef(k).onSnapshot(snap=>{if(!cloudReady)return;cloudApplying=true;db[k]=snap.docs.map(d=>({...d.data(),id:d.id}));localStorage.setItem(KEY,JSON.stringify(db));renderAll();cloudApplying=false},e=>cloudMessage('Cloud sync error: '+e.message,true));cloudUnsubs.push(unsub)}
@@ -54,8 +90,8 @@ async function pushCloudData(){if(!cloudUser||!cloudReady||cloudApplying)return;
 if(cloudDeleted.length){for(let i=0;i<cloudDeleted.length;i+=400){const batch=cloudDb.batch();cloudDeleted.slice(i,i+400).forEach(x=>batch.delete(colRef(x.kind).doc(x.id)));await batch.commit()}cloudDeleted=[]}
 await colRef('settings').doc('main').set(db.settings||{}, {merge:true});localStorage.setItem(KEY,JSON.stringify(db))}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));renderAll();if(cloudUser&&cloudReady&&!cloudApplying){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>pushCloudData().then(()=>cloudMessage('Cloud: Data synced ✓')).catch(e=>cloudMessage('Cloud save failed — '+e.message,true)),700)}}
-document.getElementById('cloudLoginBtn').addEventListener('click',cloudLogin);
-document.getElementById('cloudPassword').addEventListener('keydown',e=>{if(e.key==='Enter')cloudLogin()});window.addEventListener('error',e=>{const msg='POS script error: '+(e.message||'Unknown error');setLoginMessage(msg);cloudMessage(msg,true)});
+const cloudLoginButton=document.getElementById('cloudLoginBtn');if(cloudLoginButton)cloudLoginButton.addEventListener('click',cloudLogin);
+document.getElementById('cloudPassword').addEventListener('keydown',e=>{if(e.key==='Enter')cloudLogin()});window.addEventListener('error',e=>{const msg='POS script error: '+(e.message||'Unknown error');setLoginMessage(msg);cloudMessage(msg,true)});window.addEventListener('unhandledrejection',e=>{const reason=e.reason||{},msg='POS async error: '+(reason.message||String(reason));setLoginMessage(msg);cloudMessage(msg,true)});
 if(typeof firebase!=='undefined'&&firebase.apps&&firebase.apps.length){firebase.auth().onAuthStateChanged(async user=>{if(!user){cloudUser=null;cloudReady=false;return}if(cloudReady&&cloudUser&&cloudUser.uid===user.uid)return;try{setLoginMessage('Login successful. POS cloud data sync ho raha hai...');cloudMessage('Cloud: Sync shuru ho raha hai...');await beginCloudSync(user)}catch(e){cloudReady=false;const msg=(e&&e.message)||'Unknown Firestore sync error';cloudMessage('Cloud sync failed: '+msg,true);setLoginMessage('Login ho gaya, lekin cloud sync error ('+((e&&e.code)||'unknown')+'): '+msg+'. Internet/Firebase Rules check karein, phir Login & Sync Data dobara dabayein.');document.getElementById('cloudLogin').style.display='flex';const btn=document.getElementById('cloudLoginBtn');btn.disabled=false;btn.textContent='Retry Cloud Sync'}})}
 window.addEventListener('online',()=>{if(cloudUser&&cloudReady)pushCloudData().then(()=>cloudMessage('Cloud: Data synced ✓')).catch(e=>cloudMessage('Cloud save failed — '+e.message,true))});
 
