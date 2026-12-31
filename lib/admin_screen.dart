@@ -1711,3 +1711,5 @@ class _AdminScreenState extends State<AdminScreen> {
     ]),
   ));
 }
+
+// Thermal receipt cleanup: retain only the simple plain-text 80mm layout.
