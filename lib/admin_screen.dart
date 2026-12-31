@@ -438,11 +438,9 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.row([
         PosColumn(text: 'S.NO', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
         PosColumn(text: 'QTY', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'RETAIL', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'TP', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
         PosColumn(text: 'TAX', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
         PosColumn(text: 'DISC', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'AMOUNT', width: 4, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'AMOUNT', width: 8, styles: PosStyles(bold: true, align: PosAlign.center)),
       ]));
       bytes.addAll(generator.hr());
       for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
@@ -454,14 +452,13 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
         final amount = item['amount'] ?? 0;
         bytes.addAll(generator.text('${itemIndex + 1}. ${safe(cleanFNSInvoiceItemName(item['name']))}', styles: PosStyles(bold: true)));
+        bytes.addAll(generator.text('(Retail: $retail)  (TP: $rate)', styles: PosStyles(align: PosAlign.left)));
         bytes.addAll(generator.row([
           PosColumn(text: '${itemIndex + 1}', width: 1, styles: PosStyles(align: PosAlign.center)),
           PosColumn(text: '$qty', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$retail', width: 2, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.center)),
           PosColumn(text: '$tax', width: 1, styles: PosStyles(align: PosAlign.center)),
           PosColumn(text: '$disc', width: 1, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$amount', width: 4, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$amount', width: 8, styles: PosStyles(align: PosAlign.center)),
         ]));
         bytes.addAll(generator.hr());
       }
