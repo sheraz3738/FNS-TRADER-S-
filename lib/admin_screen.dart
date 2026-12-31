@@ -327,7 +327,6 @@ class _AdminScreenState extends State<AdminScreen> {
   int get finalTotal => taxableTotal;
 
   Future<bool> _printThermalDirect({
-    Uint8List? a4PdfBytes,
     required String businessName,
     required String legalName,
     required String businessAddress,
@@ -575,7 +574,6 @@ class _AdminScreenState extends State<AdminScreen> {
       var printSucceeded = false;
       if (thermal) {
         printSucceeded = await _printThermalDirect(
-          a4PdfBytes: invoicePdfBytes,
           businessName: businessName,
           legalName: legalName,
           businessAddress: businessAddress,
@@ -691,7 +689,6 @@ class _AdminScreenState extends State<AdminScreen> {
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
-          a4PdfBytes: invoicePdfBytes,
           businessName: (settings['businessName'] ?? 'FNS TRADERS').toString(),
           legalName: (settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
           businessAddress: (settings['address'] ?? '').toString(),
