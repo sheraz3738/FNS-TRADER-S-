@@ -419,7 +419,7 @@ class _AdminScreenState extends State<AdminScreen> {
         try {
           final decodedLogo = img.decodeImage(thermalLogoBytes);
           if (decodedLogo != null) {
-            final thermalLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 360 ? 360 : decodedLogo.width);
+            final thermalLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 480 ? 480 : decodedLogo.width);
             bytes.addAll(generator.image(thermalLogo, align: PosAlign.center));
           }
         } catch (_) {}
@@ -457,7 +457,7 @@ class _AdminScreenState extends State<AdminScreen> {
         bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
         bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
       }
-      bytes.addAll(generator.feed(1));
+      bytes.addAll(generator.feed(2));
       bytes.addAll(generator.text('Total: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
       bytes.addAll(generator.text('Old Balance: ${money(oldBalance)}'));
       bytes.addAll(generator.text('Total Balance: ${money(oldBalance + total)}'));
