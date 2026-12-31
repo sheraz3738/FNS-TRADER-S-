@@ -424,7 +424,7 @@ class _AdminScreenState extends State<AdminScreen> {
           }
         } catch (_) {}
       }
-      final storeTitle = businessName.trim();
+      final storeTitle = legalName.trim().isNotEmpty ? legalName.trim() : businessName.trim();
       if (storeTitle.isNotEmpty) {
         bytes.addAll(generator.text(storeTitle, styles: PosStyles(align: PosAlign.center, bold: true)));
       }
