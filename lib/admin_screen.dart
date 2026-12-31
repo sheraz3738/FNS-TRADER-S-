@@ -399,13 +399,13 @@ class _AdminScreenState extends State<AdminScreen> {
       selectedPrinterMac = selected.macAdress;
       selectedPrinterName = selected.name;
 
-      // Native ESC/POS text receipt: avoids PDF rasterization, scaling blur and oversized page feed.
+      // Admin thermal item rows follow the POS thermal structure:
+      // product name on its own line, then all numeric details in one row.
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\\r\\n]+'), ' ').trim();
       String money(dynamic value) => 'Rs. ${value ?? 0}';
-      // Preserve the store's original logo on the thermal receipt when available.
       Uint8List? thermalLogoBytes;
       try {
         if (logoUrl.trim().isNotEmpty) {
@@ -419,8 +419,7 @@ class _AdminScreenState extends State<AdminScreen> {
         try {
           final decodedLogo = img.decodeImage(thermalLogoBytes);
           if (decodedLogo != null) {
-            final logoWidth = decodedLogo.width > 360 ? 360 : decodedLogo.width;
-            final thermalLogo = img.copyResize(decodedLogo, width: logoWidth);
+            final thermalLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 360 ? 360 : decodedLogo.width);
             bytes.addAll(generator.image(thermalLogo, align: PosAlign.center));
           }
         } catch (_) {}
@@ -430,23 +429,22 @@ class _AdminScreenState extends State<AdminScreen> {
       if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
       if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text('Phone: ${businessPhone}', styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.hr());
-      bytes.addAll(generator.text('BILL: ${invoiceNo}   DATE: ${date.toString().substring(0, 10)}'));
+      bytes.addAll(generator.text('Bill: ${invoiceNo}'));
+      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
-      // Boxed per-item layout for 80mm thermal paper. Each product is kept
-      // inside a clear border; detail fields stay on one horizontal line.
-      const boxWidth = 46;
-      final boxRule = '+' + List.filled(boxWidth, '-').join() + '+';
-      String boxLine(String value) {
-        var text = safe(value);
-        if (text.length > boxWidth) text = text.substring(0, boxWidth);
-        return '|' + text.padRight(boxWidth) + '|';
-      }
-      bytes.addAll(generator.text(boxRule));
-      bytes.addAll(generator.text(boxLine('S.NO / QTY / RETAIL / TP / TAX / DISC / AMOUNT'),
-          styles: PosStyles(bold: true)));
-      bytes.addAll(generator.text(boxRule));
+      bytes.addAll(generator.hr());
+      bytes.addAll(generator.row([
+        PosColumn(text: 'S.NO', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'QTY', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'RETAIL', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'TP', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'TAX', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'DISC', width: 1, styles: PosStyles(bold: true, align: PosAlign.center)),
+        PosColumn(text: 'AMOUNT', width: 4, styles: PosStyles(bold: true, align: PosAlign.center)),
+      ]));
+      bytes.addAll(generator.hr());
       for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
         final item = items[itemIndex];
         final qty = item['qty'] ?? 0;
@@ -455,12 +453,17 @@ class _AdminScreenState extends State<AdminScreen> {
         final tax = item['taxAmount'] ?? 0;
         final disc = item['discountAmount'] ?? item['itemDiscount'] ?? 0;
         final amount = item['amount'] ?? 0;
-        bytes.addAll(generator.text(boxRule));
-        bytes.addAll(generator.text(boxLine('${itemIndex + 1}. ${cleanFNSInvoiceItemName(item['name'])}'),
-            styles: PosStyles(bold: true)));
-        bytes.addAll(generator.text(boxLine(
-          'Q:$qty R:$retail TP:$rate TX:$tax D:$disc AMT:$amount')));
-        bytes.addAll(generator.text(boxRule));
+        bytes.addAll(generator.text('${itemIndex + 1}. ${safe(cleanFNSInvoiceItemName(item['name']))}', styles: PosStyles(bold: true)));
+        bytes.addAll(generator.row([
+          PosColumn(text: '${itemIndex + 1}', width: 1, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$qty', width: 1, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$retail', width: 2, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$tax', width: 1, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$disc', width: 1, styles: PosStyles(align: PosAlign.center)),
+          PosColumn(text: '$amount', width: 4, styles: PosStyles(align: PosAlign.center)),
+        ]));
+        bytes.addAll(generator.hr());
       }
       if (billDiscount + itemDiscounts > 0) {
         bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
