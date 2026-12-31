@@ -424,9 +424,7 @@ class _AdminScreenState extends State<AdminScreen> {
           }
         } catch (_) {}
       }
-      final storeTitle = businessName.trim().toUpperCase() == 'FNS TRADERS'
-          ? 'SHERAZ MEDICAL & GENERAL STORE'
-          : businessName.trim();
+      final storeTitle = businessName.trim();
       if (storeTitle.isNotEmpty) {
         bytes.addAll(generator.text(storeTitle, styles: PosStyles(align: PosAlign.center, bold: true)));
       }
