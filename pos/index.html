@@ -75,8 +75,7 @@ async function cloudLogin(){
    user=credential.user;
   }
   if(!user)throw new Error('Firebase ne login session return nahi ki.');
-  if(overlay)overlay.style.display='none';
-  setLoginMessage('Login successful. POS cloud data sync ho raha hai...');
+  setLoginMessage('Firebase login successful. POS cloud data sync ho rahi hai...');
   cloudMessage('Login successful — POS data sync ho raha hai...');
   try{
    await cloudWithTimeout(beginCloudSync(user),120000,'POS cloud sync');
@@ -85,8 +84,11 @@ async function cloudLogin(){
   }catch(syncError){
    const syncCode=(syncError&&syncError.code)||'sync-error';
    const syncMsg=(syncError&&syncError.message)||'Firestore sync error';
-   cloudMessage('Login successful; cloud sync failed ('+syncCode+'): '+syncMsg,true);
-   setLoginMessage('Login successful, lekin POS cloud sync nahi hua ('+syncCode+'): '+syncMsg);
+   cloudReady=false;
+   cloudUnsubs.forEach(function(unsub){try{unsub()}catch(_){}});cloudUnsubs=[];
+   if(overlay)overlay.style.display='flex';
+   cloudMessage('Login ho gaya, lekin POS cloud sync fail ('+syncCode+'): '+syncMsg,true);
+   setLoginMessage('Firebase login ho gaya, lekin data sync fail hua ('+syncCode+'): '+syncMsg+'. Dobara Login & Sync Data dabayein.');
   }
  }catch(e){
   const code=(e&&e.code)||'unknown',msg=(e&&e.message)||'Unknown login error';
