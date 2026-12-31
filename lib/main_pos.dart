@@ -226,43 +226,36 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      return;
    }
    if (window.__fnsThermalPrintPending) return;
-   const source = document.querySelector('#invoiceContent .receipt-thermal') || document.querySelector('#invoiceContent .receipt');
-   if (!source) { alert('Invoice content nahi mila.'); return; }
+   const source = document.querySelector('#invoiceContent .receipt-thermal');
+   if (!source) { alert('Thermal bill content nahi mila.'); return; }
    window.__fnsThermalPrintPending = true;
-   const lines = [];
-   const add = value => { const s=String(value||'').replace(/[\r\n]+/g,' ').trim(); if(s) lines.push(s); };
-   add(source.querySelector('.receipt-head h2')?.textContent || 'FNS TRADERS');
-   source.querySelectorAll('.receipt-head > div').forEach(el=>add(el.textContent));
-   source.querySelectorAll('.receipt-meta > div').forEach(el=>add(el.textContent));
-   let logoData=null;const logoEl=source.querySelector('.receipt-head img');
-   if(logoEl&&logoEl.complete&&logoEl.naturalWidth){try{const canvas=document.createElement('canvas');canvas.width=logoEl.naturalWidth;canvas.height=logoEl.naturalHeight;canvas.getContext('2d').drawImage(logoEl,0,0);logoData=canvas.toDataURL('image/png').split(',')[1];}catch(_){}}
-   const table=source.querySelector('.receipt-item');
-   if(table){
-     const rows=[...table.querySelectorAll('tbody tr')];
-     const boxWidth=46;
-     const rule='+'+'-'.repeat(boxWidth)+'+';
-     const boxLine=value=>{let s=String(value||'').replace(/[\\r\\n]+/g,' ').trim();if(s.length>boxWidth)s=s.slice(0,boxWidth);return '|'+s.padEnd(boxWidth,' ')+'|';};
-     add(rule);
-     add(boxLine('S.NO / QTY / RETAIL / TP / TAX / DISC / AMOUNT'));
-     add(rule);
-     for(let index=0;index<rows.length;index++){
-       const tr=rows[index];
-       if(!tr.classList.contains('product-name-row')) continue;
-       const name=tr.textContent.trim();
-       const detail=rows[index+1] && rows[index+1].classList.contains('product-detail-row')
-         ? rows[index+1].textContent.trim() : '';
-       add(boxLine(name));
-       if(detail)add(boxLine(detail));
-       add(rule);
-       if(detail)index++;
-     }
+   let clone=null,style=null;
+   try{
+     let tries=0;
+     while(!window.html2canvas && tries++<40) await new Promise(r=>setTimeout(r,150));
+     if(!window.html2canvas) throw new Error('Thermal print library load nahi hui.');
+     clone=source.cloneNode(true);
+     clone.id='fnsThermalPrintCapture';
+     clone.style.cssText='position:fixed;left:-10000px;top:0;width:72mm;min-width:72mm;max-width:72mm;margin:0;padding:0;background:#fff;color:#000;display:block!important;visibility:visible;overflow:visible;z-index:-1';
+     style=document.createElement('style');
+     style.textContent='#fnsThermalPrintCapture{display:block!important;visibility:visible!important;width:72mm!important;min-width:72mm!important;max-width:72mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.2!important}#fnsThermalPrintCapture .receipt-head img{max-width:42mm!important;height:auto!important}';
+     document.head.appendChild(style);document.body.appendChild(clone);
+     const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:'#fff',useCORS:true,logging:false,windowWidth:320,windowHeight:Math.max(1200,clone.scrollHeight+100)});
+     const imageData=canvas.toDataURL('image/png').split(',')[1];
+     if(!imageData)throw new Error('Thermal bill image create nahi hui.');
+     const status=document.getElementById('fnsPrinterStatus');
+     if(status)status.textContent='80mm thermal bill printer ko bheja ja raha hai...';
+     FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData}));
+   }catch(e){
+     window.__fnsThermalPrintPending=false;
+     const msg=String(e&&e.message||e);
+     const status=document.getElementById('fnsPrinterStatus');
+     if(status)status.textContent='Thermal print error: '+msg;
+     alert('Thermal print error: '+msg);
+   }finally{
+     if(clone&&clone.parentNode)clone.parentNode.removeChild(clone);
+     if(style&&style.parentNode)style.parentNode.removeChild(style);
    }
-   source.querySelectorAll('.receipt-total > div, .receipt-total > b').forEach(el=>add(el.textContent));
-   add(source.querySelector('.receipt-foot')?.textContent);
-   if(!lines.length){window.__fnsThermalPrintPending=false;alert('Receipt content nahi mila.');return;}
-   const status=document.getElementById('fnsPrinterStatus');
-   if(status)status.textContent='80mm ESC/POS column-wise invoice printer ko bheja ja raha hai...';
-   FnsPrinter.postMessage(JSON.stringify({action:'printReceiptText',lines:lines,logoData:logoData}));
  };
 
 })();
@@ -393,55 +386,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         } finally {
           printerBusy = false;
         }
-} else if (action == 'printReceiptText') {
-        if (printerBusy) {
-          await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
-          return;
-        }
-        printerBusy = true;
-        try {
-          if (!await _ensurePrinterConnected()) {
-            await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
-            return;
-          }
-          final lines = (data['lines'] as List? ?? const []).map((e) => e.toString().replaceAll(RegExp(r'[\\r\\n]+'), ' ').trim()).where((e) => e.isNotEmpty).toList();
-          if (lines.isEmpty) {
-            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Receipt text nahi mila.'});
-            return;
-          }
-          final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 8));
-          final generator = Generator(PaperSize.mm80, profile);
-          final bytes = <int>[]..addAll(generator.reset());
-          final logoData = (data['logoData'] ?? '').toString();
-          if (logoData.isNotEmpty) {
-            try {
-              final decodedLogo = img.decodeImage(base64Decode(logoData));
-              if (decodedLogo != null) {
-                final resizedLogo = img.copyResize(decodedLogo, width: decodedLogo.width > 360 ? 360 : decodedLogo.width);
-                bytes.addAll(generator.image(resizedLogo, align: PosAlign.center));
-              }
-            } catch (_) {}
-          }
-          for (var i = 0; i < lines.length; i++) {
-            final line = lines[i];
-            final isTitle = i == 0;
-            final isTotal = line.toUpperCase().startsWith('TOTAL:') || line.toUpperCase().startsWith('NET BALANCE:');
-            bytes.addAll(generator.text(line, styles: PosStyles(bold: isTitle || isTotal, width: isTitle ? PosTextSize.size2 : PosTextSize.size1, height: isTitle ? PosTextSize.size2 : PosTextSize.size1)));
-          }
-          bytes.addAll(generator.feed(2));
-          bytes.addAll([0x1D, 0x56, 0x00]);
-          var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 512) {
-            final end = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, end))).timeout(const Duration(seconds: 15), onTimeout: () => false);
-            if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 35));
-          }
-          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Simple ESC/POS thermal bill send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
-        } finally {
-          printerBusy = false;
-        }
-      } else if (action == 'printReceipt') {
+} else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
@@ -454,13 +399,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           final imageData = (data['imageData'] ?? '').toString();
           if (imageData.isEmpty) {
-            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image data nahi mila.'});
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal receipt image data nahi mila.'});
             return;
           }
           final receiptImageBytes = base64Decode(imageData);
           final receiptImage = img.decodeImage(receiptImageBytes);
           if (receiptImage == null) {
-            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 receipt image decode nahi hui.'});
+            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal receipt image decode nahi hui.'});
             return;
           }
           // The WebView already captured the receipt at its thermal layout width.
@@ -511,7 +456,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             if (!sent) { ok = false; break; }
             await Future.delayed(const Duration(milliseconds: 10));
           }
-          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Direct thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
+          await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? '80mm thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
           printerBusy = false;
         }
