@@ -404,7 +404,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
       final generator = Generator(PaperSize.mm80, profile);
       final bytes = <int>[]..addAll(generator.reset());
-      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\\r\\n]+'), ' ').trim();
+      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
       String money(dynamic value) => 'Rs. ${value ?? 0}';
       Uint8List? thermalLogoBytes;
       try {
@@ -479,12 +479,11 @@ class _AdminScreenState extends State<AdminScreen> {
       bytes.addAll(generator.feed(0));
       bytes.addAll([0x1D, 0x56, 0x00]);
       var printed = true;
-      for (var offset = 0; offset < bytes.length; offset += 512) {
-        final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
+      for (var offset = 0; offset < bytes.length; offset += 1024) {
+        final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
         final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd)))
             .timeout(const Duration(seconds: 15), onTimeout: () => false);
         if (!sent) { printed = false; break; }
-        await Future.delayed(const Duration(milliseconds: 35));
       }
       if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
       return printed;
