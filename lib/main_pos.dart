@@ -444,7 +444,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             }
           }
           final thermalImage = img.copyResize(cropped, width: 576,
-            interpolation: img.Interpolation.nearest);
+            interpolation: img.Interpolation.linear);
           bytes.addAll(List<int>.from(generator.image(thermalImage, align: PosAlign.center)));
           bytes.addAll(generator.feed(0));
           // Cut exactly after the final rendered receipt line; unsupported cutters ignore this command.
