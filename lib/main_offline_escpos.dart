@@ -173,6 +173,60 @@ class _OfflineHomeState extends State<OfflineHome> {
     return doc.save();
   }
 
+  Future<Uint8List> _makeA4Pdf() async {
+    final doc = pw.Document();
+    final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes!);
+    doc.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
+      build: (context) => [
+        if (logo != null) pw.Center(child: pw.Image(logo, width: 115, height: 72, fit: pw.BoxFit.contain)),
+        pw.Center(child: pw.Text(business.text.trim().isEmpty ? 'BUSINESS NAME' : business.text.trim(), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold))),
+        if (address.text.trim().isNotEmpty) pw.Center(child: pw.Text(address.text.trim(), textAlign: pw.TextAlign.center)),
+        if (phone.text.trim().isNotEmpty) pw.Center(child: pw.Text('Phone: ${phone.text.trim()}')),
+        pw.SizedBox(height: 18),
+        pw.Divider(thickness: 1),
+        pw.Text('Date: ${DateTime.now().toString().substring(0, 16)}'),
+        if (customer.text.trim().isNotEmpty) pw.Text('Customer: ${customer.text.trim()}'),
+        pw.SizedBox(height: 14),
+        pw.Table(
+          border: pw.TableBorder.all(width: .5),
+          columnWidths: {0: const pw.FlexColumnWidth(4), 1: const pw.FlexColumnWidth(1.2), 2: const pw.FlexColumnWidth(1.8), 3: const pw.FlexColumnWidth(2)},
+          children: [
+            pw.TableRow(decoration: const pw.BoxDecoration(color: PdfColors.grey200), children: ['ITEM','QTY','RATE','TOTAL'].map((e) => pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(e, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)))).toList()),
+            ...items.map((item) => pw.TableRow(children: [
+              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(item.name)),
+              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(item.qty.toStringAsFixed(item.qty % 1 == 0 ? 0 : 2))),
+              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(item.rate.toStringAsFixed(2))),
+              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(item.total.toStringAsFixed(2))),
+            ])),
+          ],
+        ),
+        pw.SizedBox(height: 16),
+        pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('TOTAL: ${currency.text} ${total.toStringAsFixed(2)}', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold))),
+        pw.SizedBox(height: 28),
+        pw.Center(child: pw.Text('Thank you!')),
+      ],
+    ));
+    return doc.save();
+  }
+
+  Future<void> _printA4Wifi() async {
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pehle bill mein item add karein.')));
+      return;
+    }
+    await _saveSettings();
+    try {
+      await Printing.layoutPdf(
+        name: 'Business-A4-Bill',
+        onLayout: (_) => _makeA4Pdf(),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('A4 Wi-Fi print error: $e')));
+    }
+  }
+
   Future<void> _previewDownload() async {
     if (items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pehle bill mein item add karein.')));
@@ -347,6 +401,7 @@ class _OfflineHomeState extends State<OfflineHome> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(onPressed: _previewDownload, icon: const Icon(Icons.picture_as_pdf), label: const Text('Preview / Download PDF')),
         FilledButton.tonalIcon(onPressed: busy ? null : _printThermal, icon: const Icon(Icons.print), label: Text(busy ? 'Printing...' : 'Print Thermal')),
+        OutlinedButton.icon(onPressed: _printA4Wifi, icon: const Icon(Icons.print_outlined), label: const Text('Print A4 Wi-Fi')),
         OutlinedButton.icon(onPressed: _settingsDialog, icon: const Icon(Icons.settings), label: const Text('Business Settings')),
       ]),
       const SizedBox(height: 14),
