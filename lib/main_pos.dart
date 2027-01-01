@@ -218,7 +218,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
  // Send compact receipt text to native ESC/POS; no html2canvas bitmap capture.
- window.printBill = async function(format) {
+ window.fnsNativePrintBill = async function(format) {
    if (format !== 'thermal') {
      const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
      if (!source) { alert('Invoice content nahi mila.'); return; }
