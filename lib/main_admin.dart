@@ -84,6 +84,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final email = TextEditingController();
   final password = TextEditingController();
   bool loading = false;
+  bool showPassword = false;
   String error = '';
 
   Future<void> login() async {
@@ -118,8 +119,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           TextField(controller: email, keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(labelText: 'Admin Email', border: OutlineInputBorder())),
           const SizedBox(height: 12),
-          TextField(controller: password, obscureText: true,
-            decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+          TextField(controller: password, obscureText: !showPassword,
+            decoration: InputDecoration(labelText: 'Password', border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: showPassword ? 'Hide password' : 'Show password',
+                icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setState(() => showPassword = !showPassword),
+              )),
             onSubmitted: (_) { if (!loading) login(); }),
           if (error.isNotEmpty) ...[
             const SizedBox(height: 12), Text(error, style: const TextStyle(color: Colors.red))],
