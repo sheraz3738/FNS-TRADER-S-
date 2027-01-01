@@ -426,21 +426,37 @@ class _AdminScreenState extends State<AdminScreen> {
             if(customerPhone.trim().isNotEmpty&&customerPhone.trim()!='—') pw.Text('Mobile: '+safe(customerPhone),style:const pw.TextStyle(fontSize:8)),
             if(customerAddress.trim().isNotEmpty&&customerAddress.trim()!='—') pw.Text('Address: '+safe(customerAddress),style:const pw.TextStyle(fontSize:8)),
             pw.SizedBox(height:2*PdfPageFormat.mm),
-            pw.Row(children:[
-              pw.Expanded(flex:5,child:pw.Text('ITEM',style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:2,child:pw.Text('QTY',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:2,child:pw.Text('RATE',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:3,child:pw.Text('TOTAL',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
-            ]),
-            pw.Divider(thickness:0.5),
-            for(final item in items)
-              pw.Padding(padding:const pw.EdgeInsets.symmetric(vertical:1*PdfPageFormat.mm),
-                child:pw.Row(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
-                  pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:7))),
-                  pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
-                  pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
-                  pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
-                ])),
+            pw.TableHelper.fromTextArray(
+              headers:['S.No','Products','Qty','Retail','T.P','Disc%','Total'],
+              data:[
+                for(var index=0;index<items.length;index++)
+                  [
+                    (index+1).toString(),
+                    safe(cleanFNSInvoiceItemName(items[index]['name'])),
+                    (items[index]['qty']??0).toString(),
+                    (items[index]['retailPrice']??items[index]['price']??0).toString(),
+                    (items[index]['tpAmount']??items[index]['purchaseRate']??0).toString(),
+                    (((items[index]['price']??0) is num && (items[index]['price']??0)>0)
+                      ? (((items[index]['itemDiscount']??0) as num)*100/((items[index]['price']??1) as num)).toStringAsFixed(1)
+                      : '0')+'%',
+                    (items[index]['amount']??items[index]['total']??0).toString(),
+                  ],
+              ],
+              columnWidths:{
+                0:const pw.FixedColumnWidth(14),
+                1:const pw.FlexColumnWidth(3.2),
+                2:const pw.FixedColumnWidth(18),
+                3:const pw.FlexColumnWidth(1.1),
+                4:const pw.FlexColumnWidth(1.0),
+                5:const pw.FlexColumnWidth(1.0),
+                6:const pw.FlexColumnWidth(1.3),
+              },
+              headerStyle:pw.TextStyle(fontSize:5.2,fontWeight:pw.FontWeight.bold),
+              cellStyle:const pw.TextStyle(fontSize:5.2),
+              cellAlignment:pw.Alignment.center,
+              cellPadding:const pw.EdgeInsets.symmetric(horizontal:1,vertical:2),
+              border:pw.TableBorder(bottom:pw.BorderSide(width:0.35)),
+            ),
             pw.Divider(thickness:0.5),
             pw.SizedBox(height:2*PdfPageFormat.mm),
             pw.Center(child:pw.Text('TOTAL',style:pw.TextStyle(fontSize:11,fontWeight:pw.FontWeight.bold))),
