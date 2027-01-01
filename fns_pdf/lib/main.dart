@@ -267,15 +267,87 @@ class _PdfHomeState extends State<PdfHome> {
 
 }
 
-class PdfViewerScreen extends StatelessWidget {
+class PdfViewerScreen extends StatefulWidget {
   const PdfViewerScreen({super.key,required this.file});
   final File file;
   @override
-  Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(file.uri.pathSegments.last,overflow:TextOverflow.ellipsis),actions:[
-      IconButton(tooltip:'Print',onPressed:()async{final b=await file.readAsBytes();await Printing.layoutPdf(onLayout:(_)=>Future.value(b));},icon:const Icon(Icons.print)),
-      IconButton(tooltip:'Share',onPressed:()=>Share.shareXFiles([XFile(file.path)]),icon:const Icon(Icons.share)),
-    ]),
-    body:SfPdfViewer.file(file),
+  State<PdfViewerScreen> createState() => _PdfViewerScreenState();
+}
+
+class _PdfViewerScreenState extends State<PdfViewerScreen> {
+  late Future<Uint8List> _pdfBytes;
+  String? _viewerError;
+
+  @override
+  void initState() {
+    super.initState();
+    _pdfBytes = widget.file.readAsBytes();
+  }
+
+  void _retry() {
+    setState(() {
+      _viewerError = null;
+      _pdfBytes = widget.file.readAsBytes();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.file.uri.pathSegments.last, overflow: TextOverflow.ellipsis),
+      actions: [
+        IconButton(
+          tooltip: 'Print',
+          onPressed: () async {
+            try {
+              final bytes = await widget.file.readAsBytes();
+              await Printing.layoutPdf(onLayout: (_) async => bytes);
+            } catch (e) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF print error: $e')));
+            }
+          },
+          icon: const Icon(Icons.print),
+        ),
+        IconButton(
+          tooltip: 'Share',
+          onPressed: () async {
+            try {
+              await Share.shareXFiles([XFile(widget.file.path)]);
+            } catch (e) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF share error: $e')));
+            }
+          },
+          icon: const Icon(Icons.share),
+        ),
+      ],
+    ),
+    body: FutureBuilder<Uint8List>(
+      future: _pdfBytes,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.error_outline, size: 42, color: Colors.red),
+              const SizedBox(height: 12),
+              const Text('PDF file load nahi ho saki.'),
+              const SizedBox(height: 8),
+              Text(snapshot.error.toString(), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _retry, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+            ]),
+          ));
+        }
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        return SfPdfViewer.memory(
+          snapshot.data!,
+          canShowScrollHead: true,
+          canShowScrollStatus: true,
+          onDocumentLoadFailed: (details) {
+            if (mounted) setState(() => _viewerError = details.description);
+          },
+        );
+      },
+    ),
   );
 }
