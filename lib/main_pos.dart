@@ -211,7 +211,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
        clone.id='fnsA4PrintCapture';
        clone.style.cssText='position:fixed;left:-10000px;top:0;width:190mm;min-width:190mm;max-width:190mm;margin:0;padding:0;background:#fff;color:#000;display:block;overflow:visible;z-index:99999;transform:none';
        style=document.createElement('style');
-       style.textContent='#fnsA4PrintCapture{display:block!important;position:relative!important;left:-10000px!important;top:0!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;background:#fff!important;color:#000!important}#fnsA4PrintCapture.receipt{margin:0!important;padding:0!important;min-height:0!important;height:auto!important}#fnsA4PrintCapture .receipt-head img{width:62mm!important;max-width:100%!important;max-height:38mm!important;height:auto!important;object-fit:contain!important}#fnsA4PrintCapture .receipt-watermark{display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;width:175mm!important;max-width:none!important;height:auto!important;opacity:.16!important;z-index:0!important;transform:translate(-50%,-50%) rotate(-24deg)!important;pointer-events:none!important}#fnsA4PrintCapture>*:not(.receipt-watermark){position:relative;z-index:1}#fnsA4PrintCapture .receipt-item th,#fnsA4PrintCapture .receipt-item td{overflow-wrap:normal!important;word-break:normal!important}';
+       style.textContent='#fnsA4PrintCapture{display:block!important;position:relative!important;left:-10000px!important;top:0!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;background:#fff!important;color:#000!important}#fnsA4PrintCapture.receipt{margin:0!important;padding:0!important;min-height:0!important;height:auto!important} #fnsA4PrintCapture .receipt-head img{width:58mm!important;max-width:100%!important;max-height:38mm!important;height:auto!important;object-fit:contain!important}#fnsA4PrintCapture .receipt-watermark{display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;width:110mm!important;max-width:none!important;height:auto!important;opacity:.11!important;z-index:0!important;transform:translate(-50%,-50%) rotate(-24deg)!important;pointer-events:none!important}#fnsA4PrintCapture>*:not(.receipt-watermark){position:relative;z-index:1}#fnsA4PrintCapture .receipt-item th,#fnsA4PrintCapture .receipt-item td{overflow-wrap:normal!important;word-break:normal!important}';
        document.head.appendChild(style);document.body.appendChild(clone);
        const a4Logo=clone.querySelector('.receipt-head img');
        const a4Mark=clone.querySelector('.receipt-watermark');
@@ -242,7 +242,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      clone.id='fnsThermalPrintCapture';
      clone.style.cssText='position:fixed;left:-10000px;top:0;width:72mm;min-width:72mm;max-width:72mm;margin:0;padding:0;background:#fff;color:#000;display:block!important;visibility:visible;overflow:visible;z-index:99999';
      style=document.createElement('style');
-     style.textContent='#fnsThermalPrintCapture{display:block!important;visibility:visible!important;width:72mm!important;min-width:72mm!important;max-width:72mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.2!important}#fnsThermalPrintCapture .receipt-head img{width:52mm!important;max-width:54mm!important;max-height:34mm!important;height:auto!important;object-fit:contain!important;image-rendering:auto!important;filter:grayscale(1) contrast(1.35)!important}#fnsThermalPrintCapture .receipt-meta{display:block!important;font-size:10px!important;line-height:1.25!important}#fnsThermalPrintCapture .receipt-meta>div{display:block!important;width:100%!important;white-space:normal!important;overflow-wrap:normal!important;margin:1px 0!important}#fnsThermalPrintCapture .receipt-item.receipt-simple{width:100%!important;table-layout:fixed!important;font-size:9px!important;line-height:1.15!important;margin:5px 0!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th,#fnsThermalPrintCapture .receipt-item.receipt-simple td{padding:2px 0!important;white-space:normal!important;overflow:visible!important;overflow-wrap:normal!important;word-break:normal!important;text-overflow:clip!important;vertical-align:middle!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(1),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(1){width:48%!important;text-align:left!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(2),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(2){width:12%!important;text-align:center!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(3),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(3){width:18%!important;text-align:right!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(4),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(4){width:22%!important;text-align:right!important}#fnsThermalPrintCapture .receipt-total{margin-top:6px!important;text-align:center!important;line-height:1.25!important}#fnsThermalPrintCapture .receipt-grand-total{display:block!important;text-align:center!important;margin-top:2px!important}#fnsThermalPrintCapture .receipt-watermark{width:70mm!important;max-width:none!important;opacity:.18!important;display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;z-index:0!important;transform:translate(-50%,-50%) rotate(-24deg)!important}';
+     style.textContent='#fnsThermalPrintCapture{display:block!important;visibility:visible!important;width:72mm!important;min-width:72mm!important;max-width:72mm!important;height:auto!important;margin:0!important;padding:0!important;transform:none!important;line-height:1.2!important} #fnsThermalPrintCapture .receipt-head img{width:46mm!important;max-width:48mm!important;max-height:30mm!important;height:auto!important;object-fit:contain!important;image-rendering:auto!important;filter:none!important}#fnsThermalPrintCapture .receipt-meta{display:block!important;font-size:10px!important;line-height:1.25!important}#fnsThermalPrintCapture .receipt-meta>div{display:block!important;width:100%!important;white-space:normal!important;overflow-wrap:normal!important;margin:1px 0!important} #fnsThermalPrintCapture .receipt-item.receipt-simple{width:100%!important;box-sizing:border-box!important;table-layout:fixed!important;font-size:9px!important;line-height:1.15!important;margin:5px 0!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th,#fnsThermalPrintCapture .receipt-item.receipt-simple td{padding:1.5px 1px!important;box-sizing:border-box!important;white-space:normal!important;overflow:visible!important;overflow-wrap:break-word!important;word-break:normal!important;text-overflow:clip!important;vertical-align:middle!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(1),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(1){width:44%!important;text-align:left!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(2),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(2){width:14%!important;text-align:center!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(3),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(3){width:19%!important;text-align:right!important}#fnsThermalPrintCapture .receipt-item.receipt-simple th:nth-child(4),#fnsThermalPrintCapture .receipt-item.receipt-simple td:nth-child(4){width:23%!important;text-align:right!important}#fnsThermalPrintCapture .receipt-total{margin-top:6px!important;text-align:center!important;line-height:1.25!important}#fnsThermalPrintCapture .receipt-grand-total{display:block!important;text-align:center!important;margin-top:2px!important} #fnsThermalPrintCapture .receipt-watermark{width:52mm!important;max-width:none!important;opacity:.13!important;display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;z-index:0!important;transform:translate(-50%,-50%) rotate(-24deg)!important}';
      document.head.appendChild(style);document.body.appendChild(clone);
      const logoImg=clone.querySelector('.receipt-head img');
      if(logoImg){
@@ -349,37 +349,15 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice image decode nahi hui.'});
             return;
           }
-          // Remove blank canvas space around the captured invoice before placing it
-          // at the physical top of the A4 page.
-          var minX = invoiceImage.width, minY = invoiceImage.height, maxX = -1, maxY = -1;
-          for (var y = 0; y < invoiceImage.height; y += 2) {
-            for (var x = 0; x < invoiceImage.width; x += 2) {
-              final pixel = invoiceImage.getPixel(x, y);
-              if (pixel.r < 245 || pixel.g < 245 || pixel.b < 245) {
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
-              }
-            }
-          }
-          if (maxX < minX || maxY < minY) {
-            await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'A4 invoice mein printable content nahi mila.'});
-            return;
-          }
-          minX = (minX - 12).clamp(0, invoiceImage.width - 1).toInt();
-          minY = (minY - 12).clamp(0, invoiceImage.height - 1).toInt();
-          maxX = (maxX + 12).clamp(0, invoiceImage.width - 1).toInt();
-          maxY = (maxY + 12).clamp(0, invoiceImage.height - 1).toInt();
-          final croppedInvoice = img.copyCrop(invoiceImage, x: minX, y: minY,
-            width: maxX - minX + 1, height: maxY - minY + 1);
-          final croppedBytes = Uint8List.fromList(img.encodePng(croppedInvoice));
+          // Keep the full captured invoice canvas. Cropping around the diagonal
+          // watermark cuts the header and makes the A4 bill appear to start mid-page.
+          final croppedBytes = Uint8List.fromList(img.encodePng(invoiceImage));
           final document = pw.Document();
           document.addPage(pw.Page(
             pageFormat: PdfPageFormat.a4,
             margin: pw.EdgeInsets.zero,
             build: (_) => pw.Align(
-              alignment: pw.Alignment.topCenter,
+              alignment: pw.Alignment.topLeft,
               child: pw.SizedBox(
                 width: 190 * PdfPageFormat.mm,
                 child: pw.Image(pw.MemoryImage(croppedBytes), fit: pw.BoxFit.fitWidth),
