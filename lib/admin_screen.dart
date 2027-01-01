@@ -389,7 +389,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final lines=n.isEmpty?1:(n.length/15).ceil().clamp(1,8).toInt();
         return sum+lines;
       });
-      final pageHeightMm=(72+estimatedLines*5.0).clamp(72,600).toDouble();
+      final pageHeightMm=(80+estimatedLines*5.0).clamp(80,600).toDouble();
       final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
       final doc=pw.Document();
       doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
