@@ -384,22 +384,22 @@ class _AdminScreenState extends State<AdminScreen> {
       final storeTitle=legalName.trim().isNotEmpty?legalName.trim():businessName.trim();
       final estimatedLines=items.fold<int>(0,(sum,item){
         final n=safe(cleanFNSInvoiceItemName(item['name']));
-        final lines=n.isEmpty?1:(n.length/20).ceil().clamp(1,5).toInt();
+        final lines=n.isEmpty?1:(n.length/15).ceil().clamp(1,8).toInt();
         return sum+lines;
       });
-      final pageHeightMm=(100+estimatedLines*6.2).clamp(110,800).toDouble();
+      final pageHeightMm=(110+estimatedLines*7.0).clamp(110,800).toDouble();
       final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
       final doc=pw.Document();
       doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
         if(logoBytes!=null&&logoBytes.isNotEmpty)
           pw.Positioned(left:0,right:0,top:0,bottom:0,
             child:pw.Center(child:pw.Transform.rotate(angle:-0.42,
-              child:pw.Opacity(opacity:0.30,child:pw.Image(pw.MemoryImage(logoBytes),width:70*PdfPageFormat.mm,fit:pw.BoxFit.contain))))),
+              child:pw.Opacity(opacity:0.13,child:pw.Image(pw.MemoryImage(logoBytes),width:52*PdfPageFormat.mm,fit:pw.BoxFit.contain))))),
         pw.Align(alignment:pw.Alignment.topCenter,child:pw.Padding(
           padding:const pw.EdgeInsets.fromLTRB(3*PdfPageFormat.mm,3*PdfPageFormat.mm,3*PdfPageFormat.mm,2*PdfPageFormat.mm),
           child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
             if(logoBytes!=null&&logoBytes.isNotEmpty)
-              pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),width:54*PdfPageFormat.mm,height:30*PdfPageFormat.mm,fit:pw.BoxFit.contain)),
+              pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),width:46*PdfPageFormat.mm,height:27*PdfPageFormat.mm,fit:pw.BoxFit.contain)),
             pw.SizedBox(height:1*PdfPageFormat.mm),
             if(storeTitle.isNotEmpty) pw.Center(child:pw.Text(storeTitle,textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:9,fontWeight:pw.FontWeight.bold))),
             if(businessAddress.trim().isNotEmpty) pw.Center(child:pw.Text(safe(businessAddress),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
@@ -412,17 +412,17 @@ class _AdminScreenState extends State<AdminScreen> {
             if(customerAddress.trim().isNotEmpty&&customerAddress.trim()!='—') pw.Text('Address: '+safe(customerAddress),style:const pw.TextStyle(fontSize:8)),
             pw.SizedBox(height:2*PdfPageFormat.mm),
             pw.Row(children:[
-              pw.Expanded(flex:5,child:pw.Text('ITEM',style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:2,child:pw.Text('QTY',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:2,child:pw.Text('RATE',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
-              pw.Expanded(flex:3,child:pw.Text('TOTAL',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:5,child:pw.Text('ITEM',style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('QTY',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('RATE',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:3,child:pw.Text('TOTAL',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
             ]),
             pw.Divider(thickness:0.5),
             for(final item in items)
               pw.Padding(padding:const pw.EdgeInsets.symmetric(vertical:1*PdfPageFormat.mm),
                 child:pw.Row(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
-                  pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:8))),
-                  pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:8))),
+                  pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:7))),
+                  pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
                   pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
                   pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
                 ])),
@@ -516,7 +516,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
         build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.16, child: pw.Image(pw.MemoryImage(logoBytes), width: 520, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.11, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
           pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
@@ -615,7 +615,7 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       final pdf = pw.Document();
       pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.16, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.11, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
           pw.Align(
         alignment: pw.Alignment.topLeft,
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start,
