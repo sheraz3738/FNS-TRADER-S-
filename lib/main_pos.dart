@@ -464,6 +464,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
         } catch (e) {
           await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal PDF error: $e'});
+          return;
         }
         await _sendToPage({
           'connected': printerConnected,
