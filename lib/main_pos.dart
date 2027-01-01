@@ -141,6 +141,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final mac = prefs.getString('fns_pos_printer_mac');
       savedPrinterMac = mac; savedPrinterName = prefs.getString('fns_pos_printer_name');
       if (mac == null || mac.isEmpty || !await PrintBluetoothThermal.bluetoothEnabled) return;
+      final connectPermission = await Permission.bluetoothConnect.request();
+      if (!connectPermission.isGranted) {
+        if (mounted) await _sendToPage({'connected': false, 'message': 'Nearby devices permission allow karein, phir printer reconnect karein.'});
+        return;
+      }
       var connected = await PrintBluetoothThermal.connectionStatus;
       if (!connected) connected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(const Duration(seconds: 20), onTimeout: () => false);
       printerConnected = connected;
@@ -153,9 +158,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
     var connected = await PrintBluetoothThermal.connectionStatus;
     if (connected) { printerConnected = true; return true; }
     if (!await PrintBluetoothThermal.bluetoothEnabled) return false;
-    final scanPermission = await Permission.bluetoothScan.request();
     final connectPermission = await Permission.bluetoothConnect.request();
-    if (!scanPermission.isGranted || !connectPermission.isGranted) return false;
+    if (!connectPermission.isGranted) return false;
     String? mac = savedPrinterMac;
     String? name = savedPrinterName;
     if (mac == null || mac.isEmpty) {
@@ -300,17 +304,16 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final data = jsonDecode(message.message) as Map<String, dynamic>;
       final action = data['action']?.toString() ?? '';
       if (action == 'list') {
-        final scanPermission = await Permission.bluetoothScan.request();
+        // Listing already-paired devices requires CONNECT permission, not SCAN.
         final permission = await Permission.bluetoothConnect.request();
-        if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': printerConnected, 'message': 'Bluetooth permission allow karein, phir dobara scan karein.'}); return; }
+        if (!permission.isGranted) { await _sendToPage({'connected': printerConnected, 'message': 'Nearby devices permission allow karein, phir dobara scan karein.'}); return; }
         if (!await PrintBluetoothThermal.bluetoothEnabled) { await _sendToPage({'connected': printerConnected, 'message': 'Mobile ka Bluetooth ON karein.'}); return; }
         final paired = await PrintBluetoothThermal.pairedBluetooths;
         final devices = paired.map((d) => {'name': d.name, 'mac': d.macAdress}).toList();
         await _sendToPage({'connected': printerConnected, 'message': 'Paired devices: ' + devices.length.toString(), 'devices': devices});
       } else if (action == 'connect') {
-        final scanPermission = await Permission.bluetoothScan.request();
         final permission = await Permission.bluetoothConnect.request();
-        if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Bluetooth permission allow nahi hui.'}); return; }
+        if (!permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Nearby devices permission allow nahi hui.'}); return; }
         if (printerBusy) return;
         _setPrinterBusy(true);
         await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Connecting to ' + (data['name'] ?? 'printer').toString() + '...'});
