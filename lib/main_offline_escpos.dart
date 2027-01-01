@@ -134,7 +134,7 @@ class _OfflineHomeState extends State<OfflineHome> {
   Future<Uint8List> _makePdf(PdfPageFormat _) async {
     final doc = pw.Document();
     final width = paperWidth * PdfPageFormat.mm;
-    final height = (95 + items.length * 13 + (address.text.isEmpty ? 0 : 9) + (phone.text.isEmpty ? 0 : 9)).clamp(120, 900) * PdfPageFormat.mm;
+    final height = (95 + items.length * 13 + (address.text.isEmpty ? 0 : 9) + (phone.text.isEmpty ? 0 : 9)).clamp(120, 900).toDouble() * PdfPageFormat.mm;
     final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes!);
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat(width, height, marginAll: 3 * PdfPageFormat.mm),
