@@ -329,7 +329,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<bool> _printThermalDirect({
     required String businessName, required String legalName,
     required String businessAddress, required String businessPhone,
-    required String invoiceNo, required DateTime date, required Uint8List invoicePdfBytes,
+    required String invoiceNo, required DateTime date, Uint8List? invoicePdfBytes,
     required List<Map<String, dynamic>> items, required int billSubtotal,
     required int itemDiscounts, required int billDiscount, required int total,
     double taxPercent=0, int taxAmount=0, int paid=0, int oldBalance=0,
@@ -383,7 +383,67 @@ class _AdminScreenState extends State<AdminScreen> {
       if(logoBytes==null||logoBytes.isEmpty){try{logoBytes=(await rootBundle.load('fns_logo.webp')).buffer.asUint8List();}catch(_){}}
       // Render the exact A4 invoice PDF for thermal output so both formats share
       // the same logo, watermark, customer fields, item table and totals.
-      final pages=await Printing.raster(invoicePdfBytes,pages:const[0],dpi:203).toList();
+      Uint8List pdfBytes;
+      if(invoicePdfBytes != null){
+        pdfBytes=invoicePdfBytes;
+      } else {
+      final storeTitle=legalName.trim().isNotEmpty?legalName.trim():businessName.trim();
+      final estimatedLines=items.fold<int>(0,(sum,item){
+        final n=safe(cleanFNSInvoiceItemName(item['name']));
+        final lines=n.isEmpty?1:(n.length/15).ceil().clamp(1,8).toInt();
+        return sum+lines;
+      });
+      final pageHeightMm=(72+estimatedLines*5.0).clamp(72,600).toDouble();
+      final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
+      final doc=pw.Document();
+      doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
+        if(logoBytes!=null&&logoBytes.isNotEmpty)
+          pw.Positioned(left:0,right:0,top:0,bottom:0,
+            child:pw.Center(child:pw.Transform.rotate(angle:-0.52,
+              child:pw.Opacity(opacity:0.30,child:pw.Image(pw.MemoryImage(logoBytes),width:52*PdfPageFormat.mm,fit:pw.BoxFit.contain))))),
+        pw.Align(alignment:pw.Alignment.topCenter,child:pw.Padding(
+          padding:const pw.EdgeInsets.fromLTRB(3*PdfPageFormat.mm,3*PdfPageFormat.mm,3*PdfPageFormat.mm,2*PdfPageFormat.mm),
+          child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+            if(logoBytes!=null&&logoBytes.isNotEmpty)
+              pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),width:46*PdfPageFormat.mm,height:27*PdfPageFormat.mm,fit:pw.BoxFit.contain)),
+            pw.SizedBox(height:1*PdfPageFormat.mm),
+            if(storeTitle.isNotEmpty) pw.Center(child:pw.Text(storeTitle,textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:9,fontWeight:pw.FontWeight.bold))),
+            if(businessAddress.trim().isNotEmpty) pw.Center(child:pw.Text(safe(businessAddress),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+            if(businessPhone.trim().isNotEmpty) pw.Center(child:pw.Text(safe(businessPhone),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Text('Bill: '+invoiceNo,style:const pw.TextStyle(fontSize:8)),
+            pw.Text('Date: '+date.toString().substring(0,10),style:const pw.TextStyle(fontSize:8)),
+            if(customerName.trim().isNotEmpty) pw.Text('Customer: '+safe(customerName),style:const pw.TextStyle(fontSize:8)),
+            if(customerPhone.trim().isNotEmpty&&customerPhone.trim()!='—') pw.Text('Mobile: '+safe(customerPhone),style:const pw.TextStyle(fontSize:8)),
+            if(customerAddress.trim().isNotEmpty&&customerAddress.trim()!='—') pw.Text('Address: '+safe(customerAddress),style:const pw.TextStyle(fontSize:8)),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Row(children:[
+              pw.Expanded(flex:5,child:pw.Text('ITEM',style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('QTY',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('RATE',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:3,child:pw.Text('TOTAL',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:6.5,fontWeight:pw.FontWeight.bold))),
+            ]),
+            pw.Divider(thickness:0.5),
+            for(final item in items)
+              pw.Padding(padding:const pw.EdgeInsets.symmetric(vertical:1*PdfPageFormat.mm),
+                child:pw.Row(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+                  pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:7))),
+                  pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+                  pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
+                  pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
+                ])),
+            pw.Divider(thickness:0.5),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Center(child:pw.Text('TOTAL',style:pw.TextStyle(fontSize:11,fontWeight:pw.FontWeight.bold))),
+            pw.Center(child:pw.Text('Rs. '+total.toString(),style:pw.TextStyle(fontSize:13,fontWeight:pw.FontWeight.bold))),
+            pw.SizedBox(height:3*PdfPageFormat.mm),
+            pw.Center(child:pw.Text('Thank you for shopping with us!',textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+          ]),
+        )),
+      ])));
+      pdfBytes=await doc.save();
+      }
+      final pages=await Printing.raster(pdfBytes,pages:const[0],dpi:203).toList();
       if(pages.isEmpty) throw Exception('Thermal receipt raster create nahi hui.');
       final png=await pages.first.toPng();
       final source=img.decodeImage(png);
