@@ -604,7 +604,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('Rs. $finalTotal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
           ])),
           pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
-        ]]))])));
+        ]))]));
       final invoicePdfBytes = await doc.save();
       var printSucceeded = false;
       if (thermal) {
@@ -720,7 +720,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
           pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', style: pw.TextStyle(fontSize: 8, color: PdfColors.green))),
         ],
-      ))])));
+      ))]));
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
