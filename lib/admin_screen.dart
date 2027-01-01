@@ -452,7 +452,7 @@ class _AdminScreenState extends State<AdminScreen> {
         try {
           final sourceLogo = img.decodeImage(thermalLogoBytes);
           if (sourceLogo != null) {
-            final resizedMark = img.copyResize(sourceLogo, width: 410, interpolation: img.Interpolation.linear);
+            final resizedMark = img.copyResize(sourceLogo, width: 500, interpolation: img.Interpolation.cubic);
             final rotatedMark = img.copyRotate(resizedMark, angle: -24);
             const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
             for (var y = 0; y < rotatedMark.height; y++) {
@@ -570,7 +570,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
         build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 520, fit: pw.BoxFit.contain))))),
           pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
