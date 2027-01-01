@@ -1047,7 +1047,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (logoBytes != null && logoBytes.isNotEmpty)
         pw.Positioned(left: 0, right: 0, top: 0, bottom: 0,
           child: pw.Center(child: pw.Transform.rotate(angle: -0.42,
-            child: pw.Opacity(opacity: 0.16,
+            child: pw.Opacity(opacity: 0.24,
               child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
       ])));
     await Printing.layoutPdf(onLayout: (_) async => pdf.save());
