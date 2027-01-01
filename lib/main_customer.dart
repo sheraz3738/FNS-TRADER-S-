@@ -147,6 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final passC = TextEditingController();
 
   bool isLogin = false;
+  bool showPassword = false;
   bool loading = false;
   String msg = '';
 
@@ -315,10 +316,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           const SizedBox(height: 10),
                           TextField(
                             controller: passC,
-                            obscureText: true,
-                            decoration: const InputDecoration(
+                            obscureText: !showPassword,
+                            decoration: InputDecoration(
                               labelText: 'Password *',
-                              border: OutlineInputBorder(),
+                              border: const OutlineInputBorder(),
+                              suffixIcon: IconButton(
+                                tooltip: showPassword ? 'Hide password' : 'Show password',
+                                icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                                onPressed: () => setState(() => showPassword = !showPassword),
+                              ),
                             ),
                           ),
                           if (msg.isNotEmpty) ...[
