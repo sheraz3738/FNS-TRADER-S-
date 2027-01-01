@@ -460,24 +460,32 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = item['price'] ?? item['retailPrice'] ?? 0;
         final amount = item['amount'] ?? 0;
         final itemName = safe(cleanFNSInvoiceItemName(item['name']));
-        final compactName = itemName.length > 18 ? itemName.substring(0, 18) : itemName;
-        bytes.addAll(generator.row([
-          PosColumn(text: compactName, width: 5, styles: PosStyles(align: PosAlign.left)),
-          PosColumn(text: '$qty', width: 2, styles: PosStyles(align: PosAlign.center)),
-          PosColumn(text: '$rate', width: 2, styles: PosStyles(align: PosAlign.right)),
-          PosColumn(text: '$amount', width: 3, styles: PosStyles(align: PosAlign.right)),
-        ]));
-      }
-      if (billDiscount + itemDiscounts > 0) {
-        bytes.addAll(generator.text('Subtotal: ${money(billSubtotal)}'));
-        bytes.addAll(generator.text('Discount: ${money(itemDiscounts + billDiscount)}'));
+        final words = itemName.split(RegExp(r'\\s+')).where((word) => word.isNotEmpty).toList();
+        final nameLines = <String>[];
+        var currentLine = '';
+        for (final word in words) {
+          final candidate = currentLine.isEmpty ? word : '$currentLine $word';
+          if (candidate.length > 18 && currentLine.isNotEmpty) {
+            nameLines.add(currentLine);
+            currentLine = word;
+          } else {
+            currentLine = candidate;
+          }
+        }
+        if (currentLine.isNotEmpty) nameLines.add(currentLine);
+        if (nameLines.isEmpty) nameLines.add('');
+        for (var lineIndex = 0; lineIndex < nameLines.length; lineIndex++) {
+          bytes.addAll(generator.row([
+            PosColumn(text: nameLines[lineIndex], width: 5, styles: PosStyles(align: PosAlign.left)),
+            PosColumn(text: lineIndex == 0 ? '$qty' : '', width: 2, styles: PosStyles(align: PosAlign.center)),
+            PosColumn(text: lineIndex == 0 ? '$rate' : '', width: 2, styles: PosStyles(align: PosAlign.right)),
+            PosColumn(text: lineIndex == 0 ? '$amount' : '', width: 3, styles: PosStyles(align: PosAlign.right)),
+          ]));
+        }
       }
       bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text('Total: ${money(total)}', styles: PosStyles(bold: true, width: PosTextSize.size2)));
-      bytes.addAll(generator.text('Old Balance: ${money(oldBalance)}'));
-      bytes.addAll(generator.text('Total Balance: ${money(oldBalance + total)}'));
-      bytes.addAll(generator.text('Cash Received: ${money(paid)}'));
-      bytes.addAll(generator.text('Net Balance: ${money(oldBalance + total - paid)}', styles: PosStyles(bold: true)));
+      bytes.addAll(generator.text('TOTAL', styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2)));
+      bytes.addAll(generator.text(money(total), styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2)));
       bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
       bytes.addAll(generator.feed(0));
       bytes.addAll([0x1D, 0x56, 0x00]);
