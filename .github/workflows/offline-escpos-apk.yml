@@ -184,6 +184,7 @@ jobs:
               draw.rounded_rectangle((x,y,size-pad,size-pad), radius=max(3,int(size*.08)), fill=(8,122,75,245))
               draw.text((x+pad,y+pad-box[1]), text, font=font, fill=(255,255,255,255))
               icon.save(folder/"ic_launcher.png", optimize=True)
+              icon.save(folder/"ic_launcher_foreground.png", optimize=True)
           print("Installed FNS Admin-style launcher icon with POS label.")
           PY
 
