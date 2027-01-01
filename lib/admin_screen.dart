@@ -327,205 +327,151 @@ class _AdminScreenState extends State<AdminScreen> {
   int get finalTotal => taxableTotal;
 
   Future<bool> _printThermalDirect({
-    required String businessName,
-    required String legalName,
-    required String businessAddress,
-    required String businessPhone,
-    required String invoiceNo,
-    required DateTime date,
-    required List<Map<String, dynamic>> items,
-    required int billSubtotal,
-    required int itemDiscounts,
-    required int billDiscount,
-    required int total,
-    double taxPercent = 0,
-    int taxAmount = 0,
-    int paid = 0,
-    int oldBalance = 0,
-    String logoUrl = '',
-    String customerName = '',
-    String customerPhone = '',
-    String customerAddress = '',
+    required String businessName, required String legalName,
+    required String businessAddress, required String businessPhone,
+    required String invoiceNo, required DateTime date,
+    required List<Map<String, dynamic>> items, required int billSubtotal,
+    required int itemDiscounts, required int billDiscount, required int total,
+    double taxPercent=0, int taxAmount=0, int paid=0, int oldBalance=0,
+    String logoUrl='', String customerName='', String customerPhone='', String customerAddress='',
   }) async {
     if (thermalPrintBusy) return false;
-    thermalPrintBusy = true;
+    thermalPrintBusy=true;
     try {
       if (!await PrintBluetoothThermal.bluetoothEnabled) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth on karein, phir dobara print karein.')));
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mobile Bluetooth on karein, phir dobara print karein.')));
         return false;
       }
-      final scanPermission = await Permission.bluetoothScan.request();
-      final connectPermission = await Permission.bluetoothConnect.request();
-      if (!scanPermission.isGranted || !connectPermission.isGranted) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nearby devices/Bluetooth permission Allow karein.')));
+      final scan=await Permission.bluetoothScan.request();
+      final permission=await Permission.bluetoothConnect.request();
+      if(!scan.isGranted||!permission.isGranted) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Nearby devices/Bluetooth permission Allow karein.')));
         return false;
       }
-      final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
-      if (paired.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.')));
+      final paired=await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds:12));
+      if(paired.isEmpty) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Android Bluetooth Settings mein printer pair karein.')));
         return false;
       }
       BluetoothInfo? selected;
-      for (final device in paired) {
-        if (device.name.trim().toLowerCase() == 'bluetooth printer') { selected = device; break; }
+      for(final d in paired){if(d.name.trim().toLowerCase()=='bluetooth printer'){selected=d;break;}}
+      if(selected==null&&paired.length==1) selected=paired.first;
+      if(selected==null) {
+        selected=await showDialog<BluetoothInfo>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('Bluetooth Printer select karein'),
+          content:SizedBox(width:double.maxFinite,child:ListView(shrinkWrap:true,children:paired.map((d)=>ListTile(
+            leading:const Icon(Icons.print),title:Text(d.name),subtitle:Text(d.macAdress),onTap:()=>Navigator.pop(ctx,d),
+          )).toList())),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))],
+        ));
       }
-      if (selected == null && paired.length == 1) selected = paired.first;
-      if (selected == null) {
-        selected = await showDialog<BluetoothInfo>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Bluetooth Printer select karein'),
-            content: SizedBox(width: double.maxFinite, child: ListView(shrinkWrap: true, children: paired.map((device) => ListTile(
-              leading: const Icon(Icons.print), title: Text(device.name), subtitle: Text(device.macAdress),
-              onTap: () => Navigator.pop(dialogContext, device),
-            )).toList())),
-            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel'))],
-          ),
-        );
-      }
-      if (selected == null) return false;
-      var connected = await PrintBluetoothThermal.connectionStatus;
-      if (!connected) {
-        connected = await PrintBluetoothThermal.connect(macPrinterAddress: selected.macAdress)
-            .timeout(const Duration(seconds: 25), onTimeout: () => false);
-      }
-      if (!connected) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"'+selected.name+'" connect nahi hua. Android Bluetooth Settings mein Forget karke dobara Pair karein.')));
+      if(selected==null)return false;
+      var connected=await PrintBluetoothThermal.connectionStatus;
+      if(!connected) connected=await PrintBluetoothThermal.connect(macPrinterAddress:selected.macAdress).timeout(const Duration(seconds:25),onTimeout:()=>false);
+      if(!connected) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('"'+selected.name+'" connect nahi hua. Printer ko dobara pair karein.')));
         return false;
       }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('fns_pos_printer_mac', selected.macAdress);
-      await prefs.setString('fns_pos_printer_name', selected.name);
-      selectedPrinterMac = selected.macAdress;
-      selectedPrinterName = selected.name;
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.setString('fns_pos_printer_mac',selected.macAdress);
+      await prefs.setString('fns_pos_printer_name',selected.name);
+      selectedPrinterMac=selected.macAdress; selectedPrinterName=selected.name;
 
-      // Admin thermal item rows follow the POS thermal structure:
-      // product name on its own line, then all numeric details in one row.
-      final profile = await CapabilityProfile.load().timeout(const Duration(seconds: 10));
-      final generator = Generator(PaperSize.mm80, profile);
-      final bytes = <int>[]..addAll(generator.reset());
-      String safe(dynamic value) => (value ?? '').toString().replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
-      String money(dynamic value) => 'Rs. ${value ?? 0}';
-      Uint8List? thermalLogoBytes;
-      try {
-        if (logoUrl.trim().isNotEmpty) {
-          thermalLogoBytes = await FirebaseStorage.instance.refFromURL(logoUrl).getData(2 * 1024 * 1024);
-        }
-      } catch (_) {}
-      if (thermalLogoBytes == null || thermalLogoBytes.isEmpty) {
-        try { thermalLogoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
+      String safe(dynamic v)=>(v??'').toString().replaceAll(RegExp(r'[\r\n]+'),' ').trim();
+      Uint8List? logoBytes;
+      try{if(logoUrl.trim().isNotEmpty) logoBytes=await FirebaseStorage.instance.refFromURL(logoUrl).getData(2*1024*1024);}catch(_){}
+      if(logoBytes==null||logoBytes.isEmpty){try{logoBytes=(await rootBundle.load('fns_logo.webp')).buffer.asUint8List();}catch(_){}}
+      final storeTitle=legalName.trim().isNotEmpty?legalName.trim():businessName.trim();
+      final estimatedLines=items.fold<int>(0,(sum,item){
+        final n=safe(cleanFNSInvoiceItemName(item['name']));
+        final lines=n.isEmpty?1:(n.length/20).ceil().clamp(1,5).toInt();
+        return sum+lines;
+      });
+      final pageHeightMm=(78+estimatedLines*6.2).clamp(95,700).toDouble();
+      final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
+      final doc=pw.Document();
+      doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
+        if(logoBytes!=null&&logoBytes.isNotEmpty)
+          pw.Positioned(left:0,right:0,top:pageHeightMm*0.26*PdfPageFormat.mm,
+            child:pw.Center(child:pw.Transform.rotate(angle:-0.42,
+              child:pw.Opacity(opacity:0.24,child:pw.Image(pw.MemoryImage(logoBytes),width:70*PdfPageFormat.mm,fit:pw.BoxFit.contain))))),
+        pw.Align(alignment:pw.Alignment.topCenter,child:pw.Padding(
+          padding:const pw.EdgeInsets.fromLTRB(3*PdfPageFormat.mm,3*PdfPageFormat.mm,3*PdfPageFormat.mm,2*PdfPageFormat.mm),
+          child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+            if(logoBytes!=null&&logoBytes.isNotEmpty)
+              pw.Center(child:pw.Image(pw.MemoryImage(logoBytes),width:54*PdfPageFormat.mm,height:30*PdfPageFormat.mm,fit:pw.BoxFit.contain)),
+            pw.SizedBox(height:1*PdfPageFormat.mm),
+            if(storeTitle.isNotEmpty) pw.Center(child:pw.Text(storeTitle,textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:9,fontWeight:pw.FontWeight.bold))),
+            if(businessAddress.trim().isNotEmpty) pw.Center(child:pw.Text(safe(businessAddress),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+            if(businessPhone.trim().isNotEmpty) pw.Center(child:pw.Text(safe(businessPhone),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Text('Bill: '+invoiceNo,style:const pw.TextStyle(fontSize:8)),
+            pw.Text('Date: '+date.toString().substring(0,10),style:const pw.TextStyle(fontSize:8)),
+            if(customerName.trim().isNotEmpty) pw.Text('Customer: '+safe(customerName),style:const pw.TextStyle(fontSize:8)),
+            if(customerPhone.trim().isNotEmpty&&customerPhone.trim()!='—') pw.Text('Mobile: '+safe(customerPhone),style:const pw.TextStyle(fontSize:8)),
+            if(customerAddress.trim().isNotEmpty&&customerAddress.trim()!='—') pw.Text('Address: '+safe(customerAddress),style:const pw.TextStyle(fontSize:8)),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Row(children:[
+              pw.Expanded(flex:5,child:pw.Text('ITEM',style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('QTY',textAlign:pw.TextAlign.center,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:2,child:pw.Text('RATE',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
+              pw.Expanded(flex:3,child:pw.Text('TOTAL',textAlign:pw.TextAlign.right,style:pw.TextStyle(fontSize:7,fontWeight:pw.FontWeight.bold))),
+            ]),
+            pw.Divider(thickness:0.5),
+            for(final item in items)
+              pw.Padding(padding:const pw.EdgeInsets.symmetric(vertical:1*PdfPageFormat.mm),
+                child:pw.Row(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+                  pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:8))),
+                  pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:8))),
+                  pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
+                  pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
+                ])),
+            pw.Divider(thickness:0.5),
+            pw.SizedBox(height:2*PdfPageFormat.mm),
+            pw.Center(child:pw.Text('TOTAL',style:pw.TextStyle(fontSize:11,fontWeight:pw.FontWeight.bold))),
+            pw.Center(child:pw.Text('Rs. '+total.toString(),style:pw.TextStyle(fontSize:13,fontWeight:pw.FontWeight.bold))),
+            pw.SizedBox(height:3*PdfPageFormat.mm),
+            pw.Center(child:pw.Text('Thank you for shopping with us!',textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
+          ]),
+        )),
+      ])));
+      final pdfBytes=await doc.save();
+      final pages=await Printing.raster(pdfBytes,pages:const[0],dpi:203).toList();
+      if(pages.isEmpty) throw Exception('Thermal receipt raster create nahi hui.');
+      final png=await pages.first.toPng();
+      final source=img.decodeImage(png);
+      if(source==null) throw Exception('Thermal receipt image decode nahi hui.');
+      var minX=source.width,minY=source.height,maxX=-1,maxY=-1;
+      for(var y=0;y<source.height;y+=2){for(var x=0;x<source.width;x+=2){
+        final p=source.getPixel(x,y);
+        if(p.r<250||p.g<250||p.b<250){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+      }}
+      if(maxX<minX||maxY<minY) throw Exception('Thermal receipt mein printable content nahi mila.');
+      minX=(minX-4).clamp(0,source.width-1).toInt(); minY=(minY-4).clamp(0,source.height-1).toInt();
+      maxX=(maxX+4).clamp(0,source.width-1).toInt(); maxY=(maxY+4).clamp(0,source.height-1).toInt();
+      final cropped=img.copyCrop(source,x:minX,y:minY,width:maxX-minX+1,height:maxY-minY+1);
+      final thermal=img.copyResize(cropped,width:576,interpolation:img.Interpolation.linear);
+      const bayer=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+      for(var y=0;y<thermal.height;y++){for(var x=0;x<thermal.width;x++){
+        final p=thermal.getPixel(x,y); final l=(p.r*299+p.g*587+p.b*114)~/1000;
+        final t=bayer[y%4][x%4]*16+8; final black=l<165||(l<250&&l<t);
+        final v=black?0:255; thermal.setPixelRgb(x,y,v,v,v);
+      }}
+      final profile=await CapabilityProfile.load().timeout(const Duration(seconds:10));
+      final generator=Generator(PaperSize.mm80,profile);
+      final bytes=<int>[]..addAll(generator.reset())..addAll(generator.image(thermal,align:PosAlign.center))..addAll(generator.feed(0))..addAll([0x1D,0x56,0x00]);
+      var printed=true;
+      for(var offset=0;offset<bytes.length;offset+=2048){
+        final end=offset+2048<bytes.length?offset+2048:bytes.length;
+        final sent=await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset,end))).timeout(const Duration(seconds:15),onTimeout:()=>false);
+        if(!sent){printed=false;break;} await Future.delayed(const Duration(milliseconds:8));
       }
-      if (thermalLogoBytes != null && thermalLogoBytes.isNotEmpty) {
-        try {
-          final decodedLogo = img.decodeImage(thermalLogoBytes);
-          if (decodedLogo != null) {
-            // Use a moderate print width and hard black/white pixels so small
-            // lettering in the source logo stays crisp on a thermal head.
-            final thermalLogo = img.copyResize(decodedLogo,
-              width: 448,
-              interpolation: img.Interpolation.linear);
-            for (var y = 0; y < thermalLogo.height; y++) {
-              for (var x = 0; x < thermalLogo.width; x++) {
-                final pixel = thermalLogo.getPixel(x, y);
-                final luminance = (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) ~/ 1000;
-                final value = luminance < 200 ? 0 : 255;
-                thermalLogo.setPixelRgb(x, y, value, value, value);
-              }
-            }
-            bytes.addAll(generator.image(thermalLogo, align: PosAlign.center));
-          }
-        } catch (_) {}
-      }
-      final storeTitle = legalName.trim().isNotEmpty ? legalName.trim() : businessName.trim();
-      if (storeTitle.isNotEmpty) {
-        bytes.addAll(generator.text(storeTitle, styles: PosStyles(align: PosAlign.center, bold: true)));
-      }
-      if (businessAddress.trim().isNotEmpty) bytes.addAll(generator.text(businessAddress, styles: PosStyles(align: PosAlign.center)));
-      if (businessPhone.trim().isNotEmpty) bytes.addAll(generator.text(businessPhone, styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.text('Bill: $invoiceNo'));
-      bytes.addAll(generator.text('Date: ${date.toString().substring(0, 10)}'));
-      if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
-      if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
-      if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
-      // Light diagonal logo watermark; ordered dithering keeps it subtle on thermal paper.
-      if (thermalLogoBytes != null && thermalLogoBytes.isNotEmpty) {
-        try {
-          final sourceLogo = img.decodeImage(thermalLogoBytes);
-          if (sourceLogo != null) {
-            final resizedMark = img.copyResize(sourceLogo, width: 500, interpolation: img.Interpolation.cubic);
-            final rotatedMark = img.copyRotate(resizedMark, angle: -24);
-            const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-            for (var y = 0; y < rotatedMark.height; y++) {
-              for (var x = 0; x < rotatedMark.width; x++) {
-                final p = rotatedMark.getPixel(x, y);
-                final alpha = p.a.toDouble() / 255.0;
-                final luminance = (p.r * 299 + p.g * 587 + p.b * 114) / 1000.0;
-                final darkness = (255.0 - luminance) * alpha * 0.10;
-                final black = darkness > (bayer[y % 4][x % 4] * 1.25 + 0.5);
-                rotatedMark.setPixelRgb(x, y, black ? 0 : 255, black ? 0 : 255, black ? 0 : 255);
-              }
-            }
-            bytes.addAll(generator.image(rotatedMark, align: PosAlign.center));
-          }
-        } catch (_) {}
-      }
-      // Keep all four thermal columns on one fixed 80mm line.
-      bytes.addAll(generator.row([
-        PosColumn(text: 'ITEM', width: 5, styles: PosStyles(bold: true, align: PosAlign.left)),
-        PosColumn(text: 'QTY', width: 2, styles: PosStyles(bold: true, align: PosAlign.center)),
-        PosColumn(text: 'RATE', width: 2, styles: PosStyles(bold: true, align: PosAlign.right)),
-        PosColumn(text: 'TOTAL', width: 3, styles: PosStyles(bold: true, align: PosAlign.right)),
-      ]));
-      for (var itemIndex = 0; itemIndex < items.length; itemIndex++) {
-        final item = items[itemIndex];
-        final qty = item['qty'] ?? 0;
-        final rate = item['price'] ?? item['retailPrice'] ?? 0;
-        final amount = item['amount'] ?? 0;
-        final itemName = safe(cleanFNSInvoiceItemName(item['name']));
-        final words = itemName.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
-        final nameLines = <String>[];
-        var currentLine = '';
-        for (final word in words) {
-          final candidate = currentLine.isEmpty ? word : '$currentLine $word';
-          if (candidate.length > 18 && currentLine.isNotEmpty) {
-            nameLines.add(currentLine);
-            currentLine = word;
-          } else {
-            currentLine = candidate;
-          }
-        }
-        if (currentLine.isNotEmpty) nameLines.add(currentLine);
-        if (nameLines.isEmpty) nameLines.add('');
-        for (var lineIndex = 0; lineIndex < nameLines.length; lineIndex++) {
-          bytes.addAll(generator.row([
-            PosColumn(text: nameLines[lineIndex], width: 5, styles: PosStyles(align: PosAlign.left)),
-            PosColumn(text: lineIndex == 0 ? '$qty' : '', width: 2, styles: PosStyles(align: PosAlign.center)),
-            PosColumn(text: lineIndex == 0 ? '$rate' : '', width: 2, styles: PosStyles(align: PosAlign.right)),
-            PosColumn(text: lineIndex == 0 ? '$amount' : '', width: 3, styles: PosStyles(align: PosAlign.right)),
-          ]));
-        }
-      }
-      bytes.addAll(generator.feed(1));
-      bytes.addAll(generator.text('TOTAL', styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2)));
-      bytes.addAll(generator.text(money(total), styles: PosStyles(align: PosAlign.center, bold: true, width: PosTextSize.size2)));
-      bytes.addAll(generator.text('Thank you for shopping with us!', styles: PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.feed(0));
-      bytes.addAll([0x1D, 0x56, 0x00]);
-      var printed = true;
-      for (var offset = 0; offset < bytes.length; offset += 1024) {
-        final packetEnd = (offset + 1024 < bytes.length) ? offset + 1024 : bytes.length;
-        final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd)))
-            .timeout(const Duration(seconds: 15), onTimeout: () => false);
-        if (!sent) { printed = false; break; }
-      }
-      if (!printed && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
+      if(!printed&&mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Printer connect hua, lekin bill ka data poora send nahi hua.')));
       return printed;
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thermal print error: $e')));
+    }catch(e){
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Thermal print error: $e')));
       return false;
-    } finally {
-      thermalPrintBusy = false;
-    }
+    }finally{thermalPrintBusy=false;}
   }
 
   Future<void> checkout(bool thermal) async {
@@ -570,7 +516,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
         build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 520, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.13, child: pw.Image(pw.MemoryImage(logoBytes), width: 520, fit: pw.BoxFit.contain))))),
           pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
@@ -669,7 +615,7 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       final pdf = pw.Document();
       pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.13, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
           pw.Align(
         alignment: pw.Alignment.topLeft,
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start,
