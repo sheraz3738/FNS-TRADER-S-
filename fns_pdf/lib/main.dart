@@ -276,7 +276,6 @@ class PdfViewerScreen extends StatefulWidget {
 
 class _PdfViewerScreenState extends State<PdfViewerScreen> {
   late Future<Uint8List> _pdfBytes;
-  String? _viewerError;
 
   @override
   void initState() {
@@ -344,7 +343,11 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           canShowScrollHead: true,
           canShowScrollStatus: true,
           onDocumentLoadFailed: (details) {
-            if (mounted) setState(() => _viewerError = details.description);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('PDF viewer error: ${details.description}')),
+              );
+            }
           },
         );
       },
