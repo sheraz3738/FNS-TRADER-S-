@@ -604,7 +604,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('Rs. $finalTotal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
           ])),
           pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
-        ]))]));
+        ]))])));
       final invoicePdfBytes = await doc.save();
       var printSucceeded = false;
       if (thermal) {
