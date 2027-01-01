@@ -342,10 +342,10 @@ class _AdminScreenState extends State<AdminScreen> {
         if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mobile Bluetooth on karein, phir dobara print karein.')));
         return false;
       }
-      final scan=await Permission.bluetoothScan.request();
+      // Printing to an already-paired device needs CONNECT permission only.
       final permission=await Permission.bluetoothConnect.request();
-      if(!scan.isGranted||!permission.isGranted) {
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Nearby devices/Bluetooth permission Allow karein.')));
+      if(!permission.isGranted) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Nearby devices permission Allow karein.')));
         return false;
       }
       final paired=await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds:12));
