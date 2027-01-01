@@ -1001,8 +1001,26 @@ class _AdminScreenState extends State<AdminScreen> {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
+      margin: pw.EdgeInsets.zero,
       build: (_) => pw.Stack(children: [
-        pw.Column(
+        if (logoBytes != null && logoBytes.isNotEmpty)
+          pw.Positioned(
+            left: 0, right: 0, top: 0, bottom: 0,
+            child: pw.Center(
+              child: pw.Transform.rotate(
+                angle: -0.42,
+                child: pw.Opacity(
+                  opacity: 0.24,
+                  child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain),
+                ),
+              ),
+            ),
+          ),
+        pw.Align(
+          alignment: pw.Alignment.topLeft,
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
+            child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 75, fit: pw.BoxFit.contain)),
@@ -1043,12 +1061,9 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.Center(child: pw.Text(tagline, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold))),
           pw.Center(child: pw.Text('Thank you for your order!', textAlign: pw.TextAlign.center)),
         ],
-      ),
-      if (logoBytes != null && logoBytes.isNotEmpty)
-        pw.Positioned(left: 0, right: 0, top: 0, bottom: 0,
-          child: pw.Center(child: pw.Transform.rotate(angle: -0.42,
-            child: pw.Opacity(opacity: 0.24,
-              child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
+            ),
+          ),
+        ),
       ])));
     await Printing.layoutPdf(onLayout: (_) async => pdf.save());
   }
