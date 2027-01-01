@@ -376,9 +376,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           document.addPage(pw.Page(
             pageFormat: PdfPageFormat.a4,
             margin: pw.EdgeInsets.zero,
-            build: (_) => pw.Positioned(
-              left: 0,
-              top: 0,
+            build: (_) => pw.Align(
+              alignment: pw.Alignment.topLeft,
               child: pw.SizedBox(
                 width: 190 * PdfPageFormat.mm,
                 child: pw.Image(pw.MemoryImage(croppedBytes), fit: pw.BoxFit.fitWidth),
