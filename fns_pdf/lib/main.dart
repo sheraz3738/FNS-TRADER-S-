@@ -285,7 +285,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   void _retry() {
     setState(() {
-      _viewerError = null;
       _pdfBytes = widget.file.readAsBytes();
     });
   }
