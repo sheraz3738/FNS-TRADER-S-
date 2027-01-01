@@ -472,7 +472,7 @@ class _AdminScreenState extends State<AdminScreen> {
         await showDialog<void>(context:context,builder:(dialogContext)=>Dialog.fullscreen(
           child:Scaffold(
             appBar:AppBar(title:const Text('80mm Thermal Bill Preview'),actions:[
-              IconButton(tooltip:'Download / Share PDF',icon:const Icon(Icons.download),onPressed:()=>Printing.sharePdf(bytes:pdfBytes,filename:'FNS-Admin-Thermal-Bill.pdf')),
+              IconButton(tooltip:'Download / Share PDF',icon:const Icon(Icons.download),onPressed:() async { try { await Printing.sharePdf(bytes:pdfBytes,filename:'FNS-Admin-Thermal-Bill.pdf'); } catch(e) { if(dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('Thermal PDF download error: $e'))); } }),
             ]),
             body:PdfPreview(build:(_) async=>pdfBytes,canChangePageFormat:false,canChangeOrientation:false,allowPrinting:true,allowSharing:true,pdfFileName:'FNS-Admin-Thermal-Bill.pdf'),
           ),
