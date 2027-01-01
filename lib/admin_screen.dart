@@ -387,7 +387,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final lines=n.isEmpty?1:(n.length/15).ceil().clamp(1,8).toInt();
         return sum+lines;
       });
-      final pageHeightMm=(110+estimatedLines*7.0).clamp(110,800).toDouble();
+      final pageHeightMm=(72+estimatedLines*5.0).clamp(72,600).toDouble();
       final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
       final doc=pw.Document();
       doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
@@ -1008,7 +1008,7 @@ class _AdminScreenState extends State<AdminScreen> {
             left: 0, right: 0, top: 0, bottom: 0,
             child: pw.Center(
               child: pw.Transform.rotate(
-                angle: -0.42,
+                angle: -0.52,
                 child: pw.Opacity(
                   opacity: 0.24,
                   child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain),
@@ -1045,7 +1045,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   final price = (m['price'] ?? m['rate'] ?? 0) as num;
                   final discount = (m['discountRate'] ?? m['itemDiscount'] ?? 0) as num;
                   final amount = (m['amount'] ?? (qty * (price - discount))) as num;
-                  return ['(${cleanFNSInvoiceItemName(m['name'] ?? 'Product')})', '(${qty})', '(Rs. ${price})', '(Rs. ${discount})', '(Rs. ${amount})'];
+                  return [cleanFNSInvoiceItemName(m['name'] ?? 'Product'), '${qty}', 'Rs. ${price}', 'Rs. ${discount}', 'Rs. ${amount}'];
                 }(),
             ],
           ),
