@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle, SystemNavigator, NetworkAssetBundle;
@@ -384,12 +385,21 @@ class _AdminScreenState extends State<AdminScreen> {
       // Render the exact A4 invoice PDF for thermal output so both formats share
       // the same logo, watermark, customer fields, item table and totals.
       final storeTitle=legalName.trim().isNotEmpty?legalName.trim():businessName.trim();
-      final estimatedLines=items.fold<int>(0,(sum,item){
+      // Reserve space for the fixed header, customer block, totals and footer,
+      // then add measured allowance for every item row and wrapped product name.
+      // The previous 80mm base could clip short receipts because it counted only
+      // product-name characters and ignored the logo/header/customer/footer.
+      final itemContentMm=items.fold<double>(0,(sum,item){
         final n=safe(cleanFNSInvoiceItemName(item['name']));
-        final lines=n.isEmpty?1:(n.length/15).ceil().clamp(1,8).toInt();
-        return sum+lines;
+        final lines=n.isEmpty?1:(n.length/17).ceil().clamp(1,8).toInt();
+        return sum+math.max(5.0, lines*4.2);
       });
-      final pageHeightMm=(80+estimatedLines*5.0).clamp(80,600).toDouble();
+      final customerLines=(customerName.trim().isEmpty?0:1)
+          +(customerPhone.trim().isEmpty||customerPhone.trim()=='—'?0:1)
+          +(customerAddress.trim().isEmpty||customerAddress.trim()=='—'?0:1);
+      final businessLines=(businessAddress.trim().isEmpty?0:(businessAddress.trim().length/34).ceil())
+          +(businessPhone.trim().isEmpty?0:1);
+      final pageHeightMm=(103+itemContentMm+customerLines*3.8+businessLines*2.8).clamp(103,600).toDouble();
       final format=PdfPageFormat(80*PdfPageFormat.mm,pageHeightMm*PdfPageFormat.mm,marginAll:0);
       final doc=pw.Document();
       doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
