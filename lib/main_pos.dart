@@ -241,6 +241,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
        const a4Mark=clone.querySelector('.receipt-watermark');
        if(a4Logo){try{if(a4Logo.decode)await a4Logo.decode();}catch(_){a4Logo.src='../fns_logo.webp';try{if(a4Logo.decode)await a4Logo.decode();}catch(__){}}}
        if(a4Mark&&a4Logo){a4Mark.src=a4Logo.currentSrc||a4Logo.src;try{if(a4Mark.decode)await a4Mark.decode();}catch(_){}}
+       // A percentage top on an auto-height receipt is unreliable; center on measured height.
+       if(a4Mark){a4Mark.style.position='absolute';a4Mark.style.top=(clone.scrollHeight/2)+'px';a4Mark.style.left='50%';}
        const canvas=await window.html2canvas(clone,{scale:3,backgroundColor:'#fff',useCORS:true,logging:false,x:0,y:0,scrollX:0,scrollY:0,width:clone.scrollWidth,height:clone.scrollHeight,windowWidth:794,windowHeight:Math.max(1200,clone.scrollHeight+100)});
        const imageData=canvas.toDataURL('image/png').split(',')[1];
        if(!imageData) throw new Error('A4 image create nahi hui.');
@@ -276,6 +278,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      const watermarkImg=clone.querySelector('.receipt-watermark');
      if(watermarkImg&&logoImg){watermarkImg.src=logoImg.currentSrc||logoImg.src;try{if(watermarkImg.decode)await watermarkImg.decode();}catch(_){}}
      await Promise.all(Array.from(clone.querySelectorAll('img')).filter(img=>img!==logoImg&&img!==watermarkImg).map(img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));
+     // Center watermark using the final measured dynamic thermal receipt height.
+     if(watermarkImg){watermarkImg.style.position='absolute';watermarkImg.style.top=(clone.scrollHeight/2)+'px';watermarkImg.style.left='50%';}
      const canvas=await window.html2canvas(clone,{scale:4,backgroundColor:'#fff',useCORS:true,logging:false,x:0,y:0,scrollX:0,scrollY:0,width:clone.scrollWidth,height:clone.scrollHeight,windowWidth:320,windowHeight:Math.max(1200,clone.scrollHeight+100)});
      const imageData=canvas.toDataURL('image/png').split(',')[1];
      if(!imageData)throw new Error('Thermal bill image create nahi hui.');
