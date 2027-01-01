@@ -16,6 +16,9 @@ dependencies:
   syncfusion_flutter_pdf: ^32.2.9
   syncfusion_flutter_pdfviewer: ^32.2.9
   shared_preferences: ^2.5.3
+dependency_overrides:
+  archive: ^4.4.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
