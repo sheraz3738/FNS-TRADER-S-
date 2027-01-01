@@ -460,7 +460,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final rate = item['price'] ?? item['retailPrice'] ?? 0;
         final amount = item['amount'] ?? 0;
         final itemName = safe(cleanFNSInvoiceItemName(item['name']));
-        final words = itemName.split(RegExp(r'\\s+')).where((word) => word.isNotEmpty).toList();
+        final words = itemName.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
         final nameLines = <String>[];
         var currentLine = '';
         for (final word in words) {
