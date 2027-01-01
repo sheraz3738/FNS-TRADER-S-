@@ -467,11 +467,11 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           // Cut exactly after the final rendered receipt line; unsupported cutters ignore this command.
           bytes.addAll([0x1D, 0x56, 0x00]);
           var ok = true;
-          for (var offset = 0; offset < bytes.length; offset += 512) {
-            final packetEnd = (offset + 512 < bytes.length) ? offset + 512 : bytes.length;
-            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 15), onTimeout: () => false);
+          for (var offset = 0; offset < bytes.length; offset += 2048) {
+            final packetEnd = (offset + 2048 < bytes.length) ? offset + 2048 : bytes.length;
+            final sent = await PrintBluetoothThermal.writeBytes(List<int>.from(bytes.sublist(offset, packetEnd))).timeout(const Duration(seconds: 20), onTimeout: () => false);
             if (!sent) { ok = false; break; }
-            await Future.delayed(const Duration(milliseconds: 20));
+            await Future.delayed(const Duration(milliseconds: 10));
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? '80mm thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
