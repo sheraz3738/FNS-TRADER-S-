@@ -108,9 +108,9 @@ class _AdminScreenState extends State<AdminScreen> {
     if (printerConnecting) return;
     setState(() => printerConnecting = true);
     try {
-      final scan = await Permission.bluetoothScan.request();
+      // Paired-device listing uses BLUETOOTH_CONNECT; SCAN is unnecessary here.
       final cp = await Permission.bluetoothConnect.request();
-      if (!scan.isGranted || !cp.isGranted) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nearby devices/Bluetooth permission Allow karein.'))); return; }
+      if (!cp.isGranted) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nearby devices permission Allow karein.'))); return; }
       if (!await PrintBluetoothThermal.bluetoothEnabled) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mobile Bluetooth ON karein.'))); return; }
       final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
       if (paired.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.'))); return; }
