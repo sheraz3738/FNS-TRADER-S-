@@ -546,9 +546,9 @@ class _AdminScreenState extends State<AdminScreen> {
            try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
          }
       final doc = pw.Document();
-      doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4,
-        build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 65, fit: pw.BoxFit.contain)),
+      doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
+        build: (_) => pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Text(businessAddress),
           pw.Text('Phone: $businessPhone'),
@@ -574,15 +574,13 @@ class _AdminScreenState extends State<AdminScreen> {
             cellAlignment: pw.Alignment.center,
             cellPadding: const pw.EdgeInsets.all(3),
           ),
-          pw.SizedBox(height:8), pw.Align(alignment:pw.Alignment.centerRight,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.end,children:[
-            pw.Text('# OF ITEMS: ${items.length}'),
-            pw.Text('TOTAL: Rs. $finalTotal'),
-            pw.Text('OLD BALANCE: Rs. 0'),
-            pw.Text('TOTAL BALANCE: Rs. $finalTotal'),
-            pw.Text('CASH RECEIVED: Rs. 0'),
-            pw.Text('NET BALANCE: Rs. $finalTotal',style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12)),
-          ])), pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
-        ])));
+          pw.SizedBox(height: 8),
+          pw.Center(child: pw.Column(children: [
+            pw.Text('TOTAL', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+            pw.Text('Rs. $finalTotal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
+          ])),
+          pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
+        ]))));
       final invoicePdfBytes = await doc.save();
       var printSucceeded = false;
       if (thermal) {
@@ -646,10 +644,11 @@ class _AdminScreenState extends State<AdminScreen> {
         try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
       final pdf = pw.Document();
-      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, build: (_) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
+      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Align(
+        alignment: pw.Alignment.topLeft,
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), height: 65, fit: pw.BoxFit.contain)),
+          if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text((settings['businessName'] ?? 'FNS TRADERS').toString(), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Text((settings['address'] ?? '').toString()),
           pw.Text('Phone: ${settings['phone'] ?? '0334-3738405'}'),
@@ -682,14 +681,11 @@ class _AdminScreenState extends State<AdminScreen> {
             cellPadding: const pw.EdgeInsets.all(3),
           ),
           pw.SizedBox(height: 8),
-          pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text('TOTAL: Rs. ${totalValue.toInt()}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
-              pw.Text('Cash Received: Rs. ${invoice['paid'] ?? 0}'),
-              pw.Text('Balance: Rs. ${totalValue.toInt() - ((invoice['paid'] ?? 0) as num).toInt()}'),
-            ],
-          )),
+          pw.SizedBox(height: 8),
+          pw.Center(child: pw.Column(children: [
+            pw.Text('TOTAL', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+            pw.Text('Rs. ${totalValue.toInt()}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
+          ])),
           pw.SizedBox(height: 15),
           pw.Center(child: pw.Text('Please check goods & expiry date.')),
           pw.Center(child: pw.Text('No responsibility after delivery.')),
@@ -698,7 +694,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
           pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', style: pw.TextStyle(fontSize: 8, color: PdfColors.green))),
         ],
-      )));
+      ))));
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
