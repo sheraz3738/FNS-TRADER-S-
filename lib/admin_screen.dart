@@ -435,7 +435,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     safe(cleanFNSInvoiceItemName(items[index]['name'])),
                     (items[index]['qty']??0).toString(),
                     (items[index]['retailPrice']??items[index]['price']??0).toString(),
-                    (items[index]['tpAmount']??items[index]['purchaseRate']??0).toString(),
+                    (items[index]['tpRate']??items[index]['purchaseRate']??0).toString(),
                     (((items[index]['price']??0) is num && (items[index]['price']??0)>0)
                       ? (((items[index]['itemDiscount']??0) as num)*100/((items[index]['price']??1) as num)).toStringAsFixed(1)
                       : '0')+'%',
@@ -651,7 +651,7 @@ class _AdminScreenState extends State<AdminScreen> {
         final disc = (m['itemDiscount'] ?? m['discountRate'] ?? 0) as num;
         final amount = (m['amount'] ?? qty * (rate - disc)) as num;
         final taxShare = (m['taxAmount'] ?? 0) as num;
-        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'purchaseRate':((m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'tpAmount':((m['tpAmount'] ?? m['purchaseTpAmount'] ?? m['tpRate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
+        return <String,dynamic>{'name':(m['name'] ?? 'Item').toString(),'qty':qty.toInt(),'retailPrice':((m['retailPrice'] ?? m['retail'] ?? m['price'] ?? m['rate'] ?? 0) as num).toInt(),'purchaseRate':((m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'tpAmount':((m['tpAmount'] ?? m['purchaseTpAmount'] ?? 0) as num).toInt(),'tpRate':((m['tpRate'] ?? m['saleRate'] ?? m['purchaseRate'] ?? m['costRate'] ?? 0) as num).toInt(),'price':rate.toInt(),'itemDiscount':disc.toInt(),'amount':amount.toInt(),'taxAmount':taxShare.toInt()};
       }).toList();
       final subtotalValue = (invoice['subtotal'] ?? 0) as num;
       final itemDiscValue = (invoice['itemDiscountTotal'] ?? 0) as num;
