@@ -666,7 +666,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
           pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', style: pw.TextStyle(fontSize: 8, color: PdfColors.green))),
         ],
-      ))]));
+      ))])));
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
