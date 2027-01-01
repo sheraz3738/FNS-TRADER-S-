@@ -34,8 +34,8 @@ jobs:
           import re
           p=Path('android/app/build.gradle.kts')
           s=p.read_text()
-          s=re.sub(r'applicationId\\s*=\\s*"[^"]+"','applicationId = "com.fnstraders.pdf"',s,count=1)
-          s=re.sub(r'namespace\\s*=\\s*"[^"]+"','namespace = "com.fnstraders.pdf"',s,count=1)
+          s=re.sub(r'applicationId\s*=\s*"[^"]+"','applicationId = "com.fnstraders.pdf"',s,count=1)
+          s=re.sub(r'namespace\s*=\s*"[^"]+"','namespace = "com.fnstraders.pdf"',s,count=1)
           p.write_text(s)
           m=Path('android/app/src/main/AndroidManifest.xml')
           m.write_text(m.read_text().replace('android:label="fns_pdf"','android:label="FNS PDF"'))
