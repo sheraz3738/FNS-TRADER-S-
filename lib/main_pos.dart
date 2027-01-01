@@ -235,7 +235,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
        clone.id='fnsA4PrintCapture';
        clone.style.cssText='position:absolute;left:0;top:0;width:190mm;min-width:190mm;max-width:190mm;box-sizing:border-box;flex:none;align-self:flex-start;margin:0;padding:0;background:#fff;color:#000;display:block;overflow:visible;z-index:99999;transform:none';
        style=document.createElement('style');
-       style.textContent='#fnsA4PrintCapture{display:block!important;position:absolute!important;left:0!important;top:0!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;transform:none!important;background:#fff!important;color:#000!important;align-self:flex-start!important;flex:none!important}#fnsA4PrintCapture.receipt{display:block!important;position:relative!important;top:0!important;left:0!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;align-self:flex-start!important} #fnsA4PrintCapture .receipt-head img{width:58mm!important;max-width:100%!important;max-height:38mm!important;height:auto!important;object-fit:contain!important}#fnsA4PrintCapture .receipt-watermark{display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;width:120mm!important;max-width:none!important;height:auto!important;opacity:.18!important;z-index:0!important;transform-origin:center center!important;transform:translate(-50%,-50%) rotate(-30deg)!important;pointer-events:none!important}#fnsA4PrintCapture>*:not(.receipt-watermark){position:relative;z-index:1}#fnsA4PrintCapture .receipt-item th,#fnsA4PrintCapture .receipt-item td{overflow-wrap:normal!important;word-break:normal!important}';
+       style.textContent='#fnsA4PrintCapture{display:block!important;position:absolute!important;left:0!important;top:0!important;width:190mm!important;min-width:190mm!important;max-width:190mm!important;height:auto!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;margin-top:0!important;padding:0!important;padding-top:0!important;transform:none!important;background:#fff!important;color:#000!important;align-self:flex-start!important;justify-content:flex-start!important;align-items:flex-start!important;flex:none!important}#fnsA4PrintCapture.receipt{display:block!important;position:relative!important;top:0!important;left:0!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;align-self:flex-start!important} #fnsA4PrintCapture .receipt-head img{width:58mm!important;max-width:100%!important;max-height:38mm!important;height:auto!important;object-fit:contain!important}#fnsA4PrintCapture .receipt-watermark{display:block!important;visibility:visible!important;position:absolute!important;left:50%!important;top:50%!important;width:120mm!important;max-width:none!important;height:auto!important;opacity:.18!important;z-index:0!important;transform-origin:center center!important;transform:translate(-50%,-50%) rotate(-30deg)!important;pointer-events:none!important}#fnsA4PrintCapture>*:not(.receipt-watermark){position:relative;z-index:1}#fnsA4PrintCapture .receipt-item th,#fnsA4PrintCapture .receipt-item td{overflow-wrap:normal!important;word-break:normal!important}';
        document.head.appendChild(style);document.body.appendChild(clone);
        const a4Logo=clone.querySelector('.receipt-head img');
        const a4Mark=clone.querySelector('.receipt-watermark');
@@ -465,6 +465,13 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         } catch (e) {
           await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal PDF error: $e'});
         }
+        await _sendToPage({
+          'connected': printerConnected,
+          'busy': false,
+          'message': action == 'previewThermalReceipt'
+              ? 'Thermal preview ready.'
+              : 'Thermal PDF share/download ready.',
+        });
       } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
