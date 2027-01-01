@@ -329,7 +329,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<bool> _printThermalDirect({
     required String businessName, required String legalName,
     required String businessAddress, required String businessPhone,
-    required String invoiceNo, required DateTime date, Uint8List? invoicePdfBytes,
+    required String invoiceNo, required DateTime date,
     required List<Map<String, dynamic>> items, required int billSubtotal,
     required int itemDiscounts, required int billDiscount, required int total,
     double taxPercent=0, int taxAmount=0, int paid=0, int oldBalance=0,
@@ -383,10 +383,6 @@ class _AdminScreenState extends State<AdminScreen> {
       if(logoBytes==null||logoBytes.isEmpty){try{logoBytes=(await rootBundle.load('fns_logo.webp')).buffer.asUint8List();}catch(_){}}
       // Render the exact A4 invoice PDF for thermal output so both formats share
       // the same logo, watermark, customer fields, item table and totals.
-      Uint8List pdfBytes;
-      if(invoicePdfBytes != null){
-        pdfBytes=invoicePdfBytes;
-      } else {
       final storeTitle=legalName.trim().isNotEmpty?legalName.trim():businessName.trim();
       final estimatedLines=items.fold<int>(0,(sum,item){
         final n=safe(cleanFNSInvoiceItemName(item['name']));
@@ -441,8 +437,7 @@ class _AdminScreenState extends State<AdminScreen> {
           ]),
         )),
       ])));
-      pdfBytes=await doc.save();
-      }
+      final pdfBytes=await doc.save();
       final pages=await Printing.raster(pdfBytes,pages:const[0],dpi:203).toList();
       if(pages.isEmpty) throw Exception('Thermal receipt raster create nahi hui.');
       final png=await pages.first.toPng();
@@ -569,7 +564,6 @@ class _AdminScreenState extends State<AdminScreen> {
           logoUrl: logoUrl,
           invoiceNo: invNo,
           date: now,
-          invoicePdfBytes: invoicePdfBytes,
           items: items,
           billSubtotal: subtotal,
           itemDiscounts: itemDiscountTotal,
@@ -682,7 +676,7 @@ class _AdminScreenState extends State<AdminScreen> {
           legalName: (settings['legalName'] ?? 'BABA FALAK NAZ & SONS TRADERS').toString(),
           businessAddress: (settings['address'] ?? '').toString(),
           businessPhone: (settings['phone'] ?? '0334-3738405').toString(),
-          logoUrl: logoUrl, invoiceNo: invNo, date: date, invoicePdfBytes: invoicePdfBytes, items: items,
+          logoUrl: logoUrl, invoiceNo: invNo, date: date, items: items,
           billSubtotal: subtotalValue.toInt(), itemDiscounts: itemDiscValue.toInt(),
           billDiscount: billDiscValue.toInt(), total: totalValue.toInt(),
           paid: ((invoice['paid'] ?? 0) as num).toInt(),
