@@ -1049,7 +1049,7 @@ class _AdminScreenState extends State<AdminScreen> {
               child: pw.Transform.rotate(
                 angle: 0.52,
                 child: pw.Opacity(
-                  opacity: 0.24,
+                  opacity: 0.18,
                   child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain),
                 ),
               ),
