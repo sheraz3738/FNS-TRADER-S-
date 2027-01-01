@@ -40,7 +40,8 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   bool printerConnected = false;
   String? savedPrinterMac;
   String? savedPrinterName;
-  bool printerBusy = false;
+  bool _setPrinterBusy(false);
+  Timer? _printerBusyWatchdog;
   Timer? _printerKeepAliveTimer;
   bool _appInForeground = true;
   String? error;
@@ -64,6 +65,24 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       ..loadRequest(Uri.parse(posUrl));
   }
 
+
+  void _setPrinterBusy(bool value) {
+    _printerBusyWatchdog?.cancel();
+    printerBusy = value;
+    if (value) {
+      // Prevent an unreturned print-dialog/Bluetooth callback from locking POS forever.
+      _printerBusyWatchdog = Timer(const Duration(minutes: 2), () {
+        _setPrinterBusy(false);
+        if (mounted) {
+          _sendToPage({
+            'connected': printerConnected,
+            'busy': false,
+            'message': 'Pichli print request ka response nahi mila. Ab dobara print try kar sakte hain.',
+          });
+        }
+      });
+    }
+  }
 
   Future<void> _sendToPage(Map<String, dynamic> data) async {
     final encoded = jsonEncode(data);
@@ -111,6 +130,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   @override
   void dispose() {
     _printerKeepAliveTimer?.cancel();
+    _printerBusyWatchdog?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -292,7 +312,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         final permission = await Permission.bluetoothConnect.request();
         if (!scanPermission.isGranted || !permission.isGranted) { await _sendToPage({'connected': false, 'message': 'Bluetooth permission allow nahi hui.'}); return; }
         if (printerBusy) return;
-        printerBusy = true;
+        _setPrinterBusy(true);
         await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Connecting to ' + (data['name'] ?? 'printer').toString() + '...'});
         var ok = await PrintBluetoothThermal.connectionStatus;
         if (!ok) ok = await PrintBluetoothThermal.connect(macPrinterAddress: data['mac'].toString()).timeout(const Duration(seconds: 20), onTimeout: () => false);
@@ -303,7 +323,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await prefs.setString('fns_pos_printer_mac', savedPrinterMac!); await prefs.setString('fns_pos_printer_name', savedPrinterName!);
           _startPrinterKeepAlive();
         }
-        printerBusy = false;
+        _setPrinterBusy(false);
         await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? 'Printer connect ho gaya aur save bhi ho gaya.' : 'Printer connect nahi hua. Printer ON aur paired hona chahiye.'});
       } else if (action == 'disconnect') {
         _printerKeepAliveTimer?.cancel(); _printerKeepAliveTimer = null;
@@ -336,7 +356,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
         }
-        printerBusy = true;
+        _setPrinterBusy(true);
         try {
           final imageData = (data['imageData'] ?? '').toString();
           if (imageData.isEmpty) {
@@ -374,14 +394,14 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
             'message': printed ? 'A4 bill Android print dialog ko bhej diya gaya.' : 'A4 print cancel kar di gayi.',
           });
         } finally {
-          printerBusy = false;
+          _setPrinterBusy(false);
         }
 } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
         }
-        printerBusy = true;
+        _setPrinterBusy(true);
         try {
           if (!await _ensurePrinterConnected()) {
             await _sendToPage({'connected': false, 'busy': false, 'message': 'Printer connected nahi hai. Settings mein connect karein.'});
@@ -455,10 +475,10 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
           }
           await _sendToPage({'connected': ok, 'busy': false, 'message': ok ? '80mm thermal bill printer ko send ho gaya.' : 'Bill ka data printer tak poora nahi pohancha. Dobara try karein.'});
         } finally {
-          printerBusy = false;
+          _setPrinterBusy(false);
         }
       }
-    } catch (e) { printerBusy = false; await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
+    } catch (e) { _setPrinterBusy(false); await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Printer error: $e'}); }
   }
 
   Future<void> _confirmExit() async {
