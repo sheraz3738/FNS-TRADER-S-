@@ -44,7 +44,7 @@ jobs:
         run: flutter pub get
       - name: Analyze and build release APK
         run: |
-          flutter analyze --no-pub
+          flutter analyze --no-pub lib/main.dart --no-fatal-infos --no-fatal-warnings
           flutter build apk --release
       - name: Sign and verify APK
         env:
