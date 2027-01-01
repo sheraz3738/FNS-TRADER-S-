@@ -447,6 +447,28 @@ class _AdminScreenState extends State<AdminScreen> {
       if (customerName.trim().isNotEmpty) bytes.addAll(generator.text('Customer: ${safe(customerName)}'));
       if (customerPhone.trim().isNotEmpty && customerPhone.trim() != '—') bytes.addAll(generator.text('Mobile: ${safe(customerPhone)}'));
       if (customerAddress.trim().isNotEmpty && customerAddress.trim() != '—') bytes.addAll(generator.text('Address: ${safe(customerAddress)}'));
+      // Light diagonal logo watermark; ordered dithering keeps it subtle on thermal paper.
+      if (thermalLogoBytes != null && thermalLogoBytes.isNotEmpty) {
+        try {
+          final sourceLogo = img.decodeImage(thermalLogoBytes);
+          if (sourceLogo != null) {
+            final resizedMark = img.copyResize(sourceLogo, width: 410, interpolation: img.Interpolation.linear);
+            final rotatedMark = img.copyRotate(resizedMark, angle: -24);
+            const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+            for (var y = 0; y < rotatedMark.height; y++) {
+              for (var x = 0; x < rotatedMark.width; x++) {
+                final p = rotatedMark.getPixel(x, y);
+                final alpha = p.a.toDouble() / 255.0;
+                final luminance = (p.r * 299 + p.g * 587 + p.b * 114) / 1000.0;
+                final darkness = (255.0 - luminance) * alpha * 0.10;
+                final black = darkness > (bayer[y % 4][x % 4] * 1.25 + 0.5);
+                rotatedMark.setPixelRgb(x, y, black ? 0 : 255, black ? 0 : 255, black ? 0 : 255);
+              }
+            }
+            bytes.addAll(generator.image(rotatedMark, align: PosAlign.center));
+          }
+        } catch (_) {}
+      }
       // Keep all four thermal columns on one fixed 80mm line.
       bytes.addAll(generator.row([
         PosColumn(text: 'ITEM', width: 5, styles: PosStyles(bold: true, align: PosAlign.left)),
@@ -547,7 +569,9 @@ class _AdminScreenState extends State<AdminScreen> {
          }
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
-        build: (_) => pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        build: (_) => pw.Stack(children: [
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
+          pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
           pw.Text(businessAddress),
@@ -580,7 +604,7 @@ class _AdminScreenState extends State<AdminScreen> {
             pw.Text('Rs. $finalTotal', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
           ])),
           pw.SizedBox(height:15), pw.Center(child:pw.Text('Please check good and expiry date, no responsibility after delivery. Thanks.')),
-        ]))));
+        ]]))])));
       final invoicePdfBytes = await doc.save();
       var printSucceeded = false;
       if (thermal) {
@@ -644,7 +668,9 @@ class _AdminScreenState extends State<AdminScreen> {
         try { logoBytes = (await rootBundle.load('fns_logo.webp')).buffer.asUint8List(); } catch (_) {}
       }
       final pdf = pw.Document();
-      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Align(
+      pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Stack(children: [
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 250, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.07, child: pw.Image(pw.MemoryImage(logoBytes), width: 450, fit: pw.BoxFit.contain))))),
+          pw.Align(
         alignment: pw.Alignment.topLeft,
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
@@ -694,7 +720,7 @@ class _AdminScreenState extends State<AdminScreen> {
           pw.SizedBox(height: 3),
           pw.Center(child: pw.Text('WE BELIEVE IN TRUTH IN BUSINESS', style: pw.TextStyle(fontSize: 8, color: PdfColors.green))),
         ],
-      ))));
+      ))])));
       final invoicePdfBytes = await pdf.save();
       if (thermal) {
         await _printThermalDirect(
