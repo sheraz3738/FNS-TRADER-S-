@@ -40,7 +40,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   bool printerConnected = false;
   String? savedPrinterMac;
   String? savedPrinterName;
-  bool _setPrinterBusy(false);
+  bool printerBusy = false;
   Timer? _printerBusyWatchdog;
   Timer? _printerKeepAliveTimer;
   bool _appInForeground = true;
