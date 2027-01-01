@@ -393,7 +393,7 @@ class _AdminScreenState extends State<AdminScreen> {
       doc.addPage(pw.Page(pageFormat:format,margin:pw.EdgeInsets.zero,build:(_)=>pw.Stack(children:[
         if(logoBytes!=null&&logoBytes.isNotEmpty)
           pw.Positioned(left:0,right:0,top:0,bottom:0,
-            child:pw.Center(child:pw.Transform.rotate(angle:-0.42,
+            child:pw.Center(child:pw.Transform.rotate(angle:-0.52,
               child:pw.Opacity(opacity:0.30,child:pw.Image(pw.MemoryImage(logoBytes),width:52*PdfPageFormat.mm,fit:pw.BoxFit.contain))))),
         pw.Align(alignment:pw.Alignment.topCenter,child:pw.Padding(
           padding:const pw.EdgeInsets.fromLTRB(3*PdfPageFormat.mm,3*PdfPageFormat.mm,3*PdfPageFormat.mm,2*PdfPageFormat.mm),
@@ -516,7 +516,7 @@ class _AdminScreenState extends State<AdminScreen> {
       final doc = pw.Document();
       doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24),
         build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.24, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.52, child: pw.Opacity(opacity: 0.24, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
           pw.Align(alignment: pw.Alignment.topLeft, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           if (logoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(logoBytes), width: 170, height: 88, fit: pw.BoxFit.contain)),
           pw.Center(child: pw.Text(businessName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14))),
@@ -615,7 +615,7 @@ class _AdminScreenState extends State<AdminScreen> {
       }
       final pdf = pw.Document();
       pdf.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(24, 18, 24, 24), build: (_) => pw.Stack(children: [
-          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.42, child: pw.Opacity(opacity: 0.24, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
+          if (logoBytes != null) pw.Positioned(left: 0, right: 0, top: 0, bottom: 0, child: pw.Center(child: pw.Transform.rotate(angle: -0.52, child: pw.Opacity(opacity: 0.24, child: pw.Image(pw.MemoryImage(logoBytes), width: 350, fit: pw.BoxFit.contain))))),
           pw.Align(
         alignment: pw.Alignment.topLeft,
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start,
