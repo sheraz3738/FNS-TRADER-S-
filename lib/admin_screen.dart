@@ -423,8 +423,8 @@ class _AdminScreenState extends State<AdminScreen> {
                 child:pw.Row(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
                   pw.Expanded(flex:5,child:pw.Text(safe(cleanFNSInvoiceItemName(item['name'])),style:const pw.TextStyle(fontSize:7))),
                   pw.Expanded(flex:2,child:pw.Text((item['qty']??0).toString(),textAlign:pw.TextAlign.center,style:const pw.TextStyle(fontSize:7))),
-                  pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
-                  pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:8))),
+                  pw.Expanded(flex:2,child:pw.Text((item['price']??item['retailPrice']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
+                  pw.Expanded(flex:3,child:pw.Text((item['amount']??0).toString(),textAlign:pw.TextAlign.right,style:const pw.TextStyle(fontSize:7))),
                 ])),
             pw.Divider(thickness:0.5),
             pw.SizedBox(height:2*PdfPageFormat.mm),
