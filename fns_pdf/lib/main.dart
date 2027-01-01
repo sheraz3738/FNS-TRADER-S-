@@ -102,7 +102,7 @@ class _PdfHomeState extends State<PdfHome> {
         final page = doc.pages.add();
         final bitmap = PdfBitmap(bytes);
         final pageSize = page.getClientSize();
-        final scale = (pageSize.width / bitmap.width).clamp(0.0, pageSize.height / bitmap.height);
+        final scale = (pageSize.width / bitmap.width).clamp(0.0, pageSize.height / bitmap.height).toDouble();
         final w = bitmap.width * scale, h = bitmap.height * scale;
         page.graphics.drawImage(bitmap, Rect.fromLTWH((pageSize.width-w)/2, (pageSize.height-h)/2, w, h));
       }
