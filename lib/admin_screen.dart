@@ -335,10 +335,12 @@ class _AdminScreenState extends State<AdminScreen> {
     required int itemDiscounts, required int billDiscount, required int total,
     double taxPercent=0, int taxAmount=0, int paid=0, int oldBalance=0,
     String logoUrl='', String customerName='', String customerPhone='', String customerAddress='',
+    bool previewOnly=false, bool downloadOnly=false,
   }) async {
-    if (thermalPrintBusy) return false;
-    thermalPrintBusy=true;
+    if (!previewOnly && !downloadOnly && thermalPrintBusy) return false;
+    if (!previewOnly && !downloadOnly) thermalPrintBusy=true;
     try {
+      if (!previewOnly && !downloadOnly) {
       if (!await PrintBluetoothThermal.bluetoothEnabled) {
         if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mobile Bluetooth on karein, phir dobara print karein.')));
         return false;
@@ -378,6 +380,7 @@ class _AdminScreenState extends State<AdminScreen> {
       await prefs.setString('fns_pos_printer_name',selected.name);
       selectedPrinterMac=selected.macAdress; selectedPrinterName=selected.name;
 
+      }
       String safe(dynamic v)=>(v??'').toString().replaceAll(RegExp(r'[\r\n]+'),' ').trim();
       Uint8List? logoBytes;
       try{if(logoUrl.trim().isNotEmpty) logoBytes=await FirebaseStorage.instance.refFromURL(logoUrl).getData(2*1024*1024);}catch(_){}
@@ -448,6 +451,22 @@ class _AdminScreenState extends State<AdminScreen> {
         )),
       ])));
       final pdfBytes=await doc.save();
+      if (previewOnly) {
+        if (!mounted) return false;
+        await showDialog<void>(context:context,builder:(dialogContext)=>Dialog.fullscreen(
+          child:Scaffold(
+            appBar:AppBar(title:const Text('80mm Thermal Bill Preview'),actions:[
+              IconButton(tooltip:'Download / Share PDF',icon:const Icon(Icons.download),onPressed:()=>Printing.sharePdf(bytes:pdfBytes,filename:'FNS-Admin-Thermal-Bill.pdf')),
+            ]),
+            body:PdfPreview(build:(_) async=>pdfBytes,canChangePageFormat:false,canChangeOrientation:false,allowPrinting:true,allowSharing:true,pdfFileName:'FNS-Admin-Thermal-Bill.pdf'),
+          ),
+        ));
+        return true;
+      }
+      if (downloadOnly) {
+        await Printing.sharePdf(bytes:pdfBytes,filename:'FNS-Admin-Thermal-Bill.pdf');
+        return true;
+      }
       final pages=await Printing.raster(pdfBytes,pages:const[0],dpi:203).toList();
       if(pages.isEmpty) throw Exception('Thermal receipt raster create nahi hui.');
       final png=await pages.first.toPng();
@@ -488,7 +507,7 @@ class _AdminScreenState extends State<AdminScreen> {
     }catch(e){
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Thermal print error: $e')));
       return false;
-    }finally{thermalPrintBusy=false;}
+    }finally{if (!previewOnly && !downloadOnly) thermalPrintBusy=false;}
   }
 
   Future<void> checkout(bool thermal) async {
@@ -602,7 +621,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
 
-  Future<void> reprintInvoice(Map<String, dynamic> invoice, {required bool thermal}) async {
+  Future<void> reprintInvoice(Map<String, dynamic> invoice, {required bool thermal, bool previewOnly=false, bool downloadOnly=false}) async {
     if (busy) return;
     setState(() => busy = true);
     try {
@@ -699,6 +718,7 @@ class _AdminScreenState extends State<AdminScreen> {
           customerName: (invoice['customerName'] ?? '').toString(),
           customerPhone: (invoice['phone'] ?? '').toString(),
           customerAddress: (invoice['address'] ?? '').toString(),
+          previewOnly: previewOnly, downloadOnly: downloadOnly,
         );
       } else {
         await Printing.layoutPdf(onLayout: (_) async => invoicePdfBytes);
@@ -802,6 +822,8 @@ class _AdminScreenState extends State<AdminScreen> {
           Text('Items: ${(data['items'] as List?)?.length ?? 0} | Total: Rs. ${data['total'] ?? 0}'),
           Wrap(spacing:8,children:[
             TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:true),icon:const Icon(Icons.print),label:const Text('Reprint 80mm')),
+                      TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:true,previewOnly:true),icon:const Icon(Icons.preview),label:const Text('Preview 80mm')),
+                      TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:true,downloadOnly:true),icon:const Icon(Icons.download),label:const Text('Download 80mm PDF')),
             TextButton.icon(onPressed:busy?null:()=>reprintInvoice(data,thermal:false),icon:const Icon(Icons.picture_as_pdf),label:const Text('Reprint A4')),
             IconButton(tooltip:'Delete invoice',onPressed:()=>deleteInvoice(d.id),icon:const Icon(Icons.delete_outline,color:Colors.red)),
           ]),

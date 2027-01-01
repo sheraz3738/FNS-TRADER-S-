@@ -222,7 +222,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   if(r.devices)window.fnsPrinterDevices(r.devices);
  };
  // Send compact receipt text to native ESC/POS; no html2canvas bitmap capture.
- window.fnsNativePrintBill = async function(format) {
+ window.fnsNativePrintBill = async function(format, thermalAction) {
    if (format !== 'thermal') {
      const source = document.querySelector('#invoiceContent .receipt') || document.getElementById('invoiceContent');
      if (!source) { alert('Invoice content nahi mila.'); return; }
@@ -285,7 +285,7 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
      if(!imageData)throw new Error('Thermal bill image create nahi hui.');
      const status=document.getElementById('fnsPrinterStatus');
      if(status)status.textContent='80mm thermal bill printer ko bheja ja raha hai...';
-     FnsPrinter.postMessage(JSON.stringify({action:'printReceipt',imageData:imageData}));
+     FnsPrinter.postMessage(JSON.stringify({action:(thermalAction || 'printReceipt'),imageData:imageData}));
    }catch(e){
      window.__fnsThermalPrintPending=false;
      const msg=String(e&&e.message||e);
@@ -410,7 +410,62 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
         } finally {
           _setPrinterBusy(false);
         }
-} else if (action == 'printReceipt') {
+} else if (action == 'previewThermalReceipt' || action == 'downloadThermalReceipt') {
+        final imageData = (data['imageData'] ?? '').toString();
+        if (imageData.isEmpty) {
+          await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal bill image data nahi mila.'});
+          return;
+        }
+        try {
+          final imageBytes = base64Decode(imageData);
+          final receiptImage = img.decodeImage(imageBytes);
+          if (receiptImage == null) throw Exception('Thermal bill image decode nahi hui.');
+          final pdfWidth = 80 * PdfPageFormat.mm;
+          final pdfHeight = (pdfWidth * receiptImage.height / receiptImage.width).toDouble();
+          final document = pw.Document();
+          document.addPage(pw.Page(
+            pageFormat: PdfPageFormat(pdfWidth, pdfHeight, marginAll: 0),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Image(pw.MemoryImage(imageBytes), width: pdfWidth, height: pdfHeight, fit: pw.BoxFit.fill),
+          ));
+          final pdfBytes = await document.save();
+          if (action == 'previewThermalReceipt') {
+            if (!mounted) return;
+            await showDialog<void>(
+              context: context,
+              builder: (dialogContext) => Dialog.fullscreen(
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: const Text('80mm Thermal Bill Preview'),
+                    actions: [
+                      IconButton(
+                        tooltip: 'Download / Share PDF',
+                        icon: const Icon(Icons.download),
+                        onPressed: () => Printing.sharePdf(
+                          bytes: pdfBytes,
+                          filename: 'FNS-POS-Thermal-Bill.pdf',
+                        ),
+                      ),
+                    ],
+                  ),
+                  body: PdfPreview(
+                    build: (_) async => pdfBytes,
+                    canChangePageFormat: false,
+                    canChangeOrientation: false,
+                    allowPrinting: true,
+                    allowSharing: true,
+                    pdfFileName: 'FNS-POS-Thermal-Bill.pdf',
+                  ),
+                ),
+              ),
+            );
+          } else {
+            await Printing.sharePdf(bytes: pdfBytes, filename: 'FNS-POS-Thermal-Bill.pdf');
+          }
+        } catch (e) {
+          await _sendToPage({'connected': printerConnected, 'busy': false, 'message': 'Thermal PDF error: $e'});
+        }
+      } else if (action == 'printReceipt') {
         if (printerBusy) {
           await _sendToPage({'connected': printerConnected, 'busy': true, 'message': 'Print pehle se process ho raha hai; duplicate request rok di gayi.'});
           return;
