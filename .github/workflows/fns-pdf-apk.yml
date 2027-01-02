@@ -1,6 +1,12 @@
 name: Build FNS PDF APK
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'fns_pdf/**'
+      - '.github/workflows/fns-pdf-apk.yml'
   push:
     branches:
       - main
