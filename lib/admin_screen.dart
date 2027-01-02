@@ -987,7 +987,7 @@ class _AdminScreenState extends State<AdminScreen> {
     const Text('THERMAL PREVIEW / PDF DOWNLOAD',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
     const Text('Latest saved bill ke liye preview aur PDF download yahan se karein.'),
     StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-      stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).limit(1).snapshots(),
+      stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).limit(50).snapshots(),
       builder:(context,snap){
         if(snap.hasError)return Text('Invoice load error: ${snap.error}');
         if(!snap.hasData)return const Padding(padding:EdgeInsets.all(8),child:LinearProgressIndicator());
