@@ -585,7 +585,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price']}',
-                  'Rs. ${items[i]['tpAmount'] ?? items[i]['purchaseRate'] ?? 0}',
+                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
                   '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
                   'Rs. ${items[i]['amount']}',
                 ],
