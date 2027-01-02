@@ -116,7 +116,18 @@ class _AdminScreenState extends State<AdminScreen> {
       final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
       if (paired.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.'))); return; }
       BluetoothInfo? selected;
-      for (final d in paired) { if (d.name.trim().toLowerCase() == 'bluetooth printer') { selected = d; break; } }
+      // Prefer the previously saved printer so Admin reconnects to the same device.
+      final savedMac = selectedPrinterMac?.trim().toUpperCase();
+      if (savedMac != null && savedMac.isNotEmpty) {
+        for (final d in paired) {
+          if (d.macAdress.trim().toUpperCase() == savedMac) { selected = d; break; }
+        }
+      }
+      if (selected == null) {
+        for (final d in paired) {
+          if (d.name.trim().toLowerCase() == 'bluetooth printer') { selected = d; break; }
+        }
+      }
       if (selected == null && paired.length == 1) selected = paired.first;
       if (selected == null) {
         selected = await showDialog<BluetoothInfo>(context: context, builder: (ctx) => AlertDialog(
@@ -341,14 +352,14 @@ class _AdminScreenState extends State<AdminScreen> {
     if (!previewOnly && !downloadOnly) thermalPrintBusy=true;
     try {
       if (!previewOnly && !downloadOnly) {
-      if (!await PrintBluetoothThermal.bluetoothEnabled) {
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mobile Bluetooth on karein, phir dobara print karein.')));
-        return false;
-      }
-      // Printing to an already-paired device needs CONNECT permission only.
+      // Android 12+ requires BLUETOOTH_CONNECT before querying Bluetooth state.
       final permission=await Permission.bluetoothConnect.request();
       if(!permission.isGranted) {
         if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Nearby devices permission Allow karein.')));
+        return false;
+      }
+      if (!await PrintBluetoothThermal.bluetoothEnabled) {
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Mobile Bluetooth on karein, phir dobara print karein.')));
         return false;
       }
       final paired=await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds:12));
@@ -542,6 +553,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
     final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'tpAmount':(e.value['purchaseTpAmount'] ?? e.value['tpAmount'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    var invoiceSaved = false;
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -556,6 +568,10 @@ class _AdminScreenState extends State<AdminScreen> {
         'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'total':finalTotal,
         'createdAt':FieldValue.serverTimestamp(),
       });
+      // The invoice is safely stored in Firestore. Clear the cart now, independently
+      // of printer availability, so a failed print cannot create a duplicate invoice.
+      invoiceSaved = true;
+      if (mounted) setState(() => cart.clear());
       Uint8List? logoBytes;
       try {
            if (logoUrl.isNotEmpty) {
@@ -585,7 +601,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   cleanFNSInvoiceItemName(items[i]['name']),
                   '${items[i]['qty']}',
                   'Rs. ${items[i]['retailPrice'] ?? items[i]['price']}',
-                  'Rs. ${items[i]['tpAmount'] ?? items[i]['purchaseRate'] ?? 0}',
+                  'Rs. ${items[i]['purchaseRate'] ?? 0}',
                   '${((items[i]['price'] as num) > 0 ? ((items[i]['itemDiscount'] as num) * 100 / (items[i]['price'] as num)) : 0).toStringAsFixed(1)}%',
                   'Rs. ${items[i]['amount']}',
                 ],
@@ -630,9 +646,11 @@ class _AdminScreenState extends State<AdminScreen> {
         await Printing.layoutPdf(onLayout: (_) async => invoicePdfBytes);
         printSucceeded = true;
       }
-      if (mounted && printSucceeded) setState(()=>cart.clear());
+      if (mounted && !printSucceeded) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Invoice save ho gaya, lekin print nahi hua. Invoice list se dobara print karein.')));
+      }
     } catch(e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Invoice/print error: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(invoiceSaved ? 'Invoice save ho gaya, lekin print error: $e' : 'Invoice save error: $e')));
     } finally { if (mounted) setState(()=>busy=false); }
   }
 

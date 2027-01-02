@@ -140,10 +140,17 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final prefs = await SharedPreferences.getInstance();
       final mac = prefs.getString('fns_pos_printer_mac');
       savedPrinterMac = mac; savedPrinterName = prefs.getString('fns_pos_printer_name');
-      if (mac == null || mac.isEmpty || !await PrintBluetoothThermal.bluetoothEnabled) return;
+      if (mac == null || mac.isEmpty) return;
+      // Android 12+ requires BLUETOOTH_CONNECT before querying Bluetooth state.
       final connectPermission = await Permission.bluetoothConnect.request();
       if (!connectPermission.isGranted) {
+        printerConnected = false;
         if (mounted) await _sendToPage({'connected': false, 'message': 'Nearby devices permission allow karein, phir printer reconnect karein.'});
+        return;
+      }
+      if (!await PrintBluetoothThermal.bluetoothEnabled) {
+        printerConnected = false;
+        if (mounted) await _sendToPage({'connected': false, 'message': 'Mobile Bluetooth ON karein, phir printer reconnect karein.'});
         return;
       }
       var connected = await PrintBluetoothThermal.connectionStatus;
@@ -155,34 +162,71 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
   }
 
   Future<bool> _ensurePrinterConnected() async {
-    var connected = await PrintBluetoothThermal.connectionStatus;
-    if (connected) { printerConnected = true; return true; }
-    if (!await PrintBluetoothThermal.bluetoothEnabled) return false;
+    // Android 12+ can throw SecurityException when Bluetooth state is queried
+    // before the Nearby Devices (BLUETOOTH_CONNECT) runtime permission is granted.
     final connectPermission = await Permission.bluetoothConnect.request();
-    if (!connectPermission.isGranted) return false;
-    String? mac = savedPrinterMac;
-    String? name = savedPrinterName;
-    if (mac == null || mac.isEmpty) {
-      final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(
-        const Duration(seconds: 12), onTimeout: () => <BluetoothInfo>[],
-      );
-      BluetoothInfo? selected;
+    if (!connectPermission.isGranted) {
+      printerConnected = false;
+      return false;
+    }
+    if (!await PrintBluetoothThermal.bluetoothEnabled) {
+      printerConnected = false;
+      return false;
+    }
+
+    var connected = await PrintBluetoothThermal.connectionStatus;
+    if (connected) {
+      printerConnected = true;
+      return true;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    String? mac = savedPrinterMac ?? prefs.getString('fns_pos_printer_mac');
+    String? name = savedPrinterName ?? prefs.getString('fns_pos_printer_name');
+
+    final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(
+      const Duration(seconds: 12),
+      onTimeout: () => <BluetoothInfo>[],
+    );
+
+    // A previously saved MAC can become stale after the printer is re-paired.
+    // Match it against the current paired-device list; otherwise select the
+    // named printer or the only paired device rather than retrying a dead MAC.
+    BluetoothInfo? selected;
+    if (mac != null && mac.isNotEmpty) {
       for (final device in paired) {
-        if (device.name.trim().toLowerCase() == 'bluetooth printer') { selected = device; break; }
+        if (device.macAdress.trim().toUpperCase() == mac.trim().toUpperCase()) {
+          selected = device;
+          break;
+        }
       }
-      if (selected == null && paired.length == 1) selected = paired.first;
-      if (selected == null) return false;
+    }
+    if (selected == null) {
+      for (final device in paired) {
+        if (device.name.trim().toLowerCase() == 'bluetooth printer') {
+          selected = device;
+          break;
+        }
+      }
+    }
+    if (selected == null && paired.length == 1) selected = paired.first;
+    if (selected != null) {
       mac = selected.macAdress;
       name = selected.name;
     }
+    if (mac == null || mac.isEmpty) {
+      printerConnected = false;
+      return false;
+    }
+
     connected = await PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(
-      const Duration(seconds: 20), onTimeout: () => false,
+      const Duration(seconds: 20),
+      onTimeout: () => false,
     );
     if (connected) {
       await Future.delayed(const Duration(milliseconds: 500));
       savedPrinterMac = mac;
       savedPrinterName = name ?? 'Bluetooth Printer';
-      final prefs = await SharedPreferences.getInstance();
       await prefs.setString('fns_pos_printer_mac', mac);
       await prefs.setString('fns_pos_printer_name', savedPrinterName!);
       _startPrinterKeepAlive();

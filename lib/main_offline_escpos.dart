@@ -134,8 +134,8 @@ class _OfflineHomeState extends State<OfflineHome> {
   Future<Uint8List> _makePdf(PdfPageFormat _) async {
     final doc = pw.Document();
     final width = paperWidth * PdfPageFormat.mm;
-    final height = (95 + items.length * 13 + (address.text.isEmpty ? 0 : 9) + (phone.text.isEmpty ? 0 : 9)).clamp(120, 900).toDouble() * PdfPageFormat.mm;
     final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes!);
+    final height = (58 + items.length * 7.5 + (logo == null ? 0 : 3) + (address.text.trim().isEmpty ? 0 : 4) + (phone.text.trim().isEmpty ? 0 : 4) + (customer.text.trim().isEmpty ? 0 : 4)).clamp(65, 900).toDouble() * PdfPageFormat.mm;
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat(width, height, marginAll: 3 * PdfPageFormat.mm),
       build: (context) => pw.Column(
@@ -300,19 +300,49 @@ class _OfflineHomeState extends State<OfflineHome> {
       if (!connected) return;
       final bytes = await _makePdf(PdfPageFormat.undefined);
       final raster = await Printing.raster(bytes, dpi: 203).toList();
+      if (raster.isEmpty) throw Exception('Bill image render nahi hui.');
       final profile = await CapabilityProfile.load();
       final generator = Generator(paper == '58mm' ? PaperSize.mm58 : PaperSize.mm80, profile);
-      final out = <int>[];
+      final maxWidth = paper == '58mm' ? 384 : 576;
+      final out = <int>[]..addAll(generator.reset());
       for (final page in raster) {
         final png = await page.toPng();
         final decoded = img.decodeImage(png);
-        if (decoded != null) {
-          final maxWidth = paper == '58mm' ? 384 : 576;
-          final resized = decoded.width > maxWidth ? img.copyResize(decoded, width: maxWidth) : decoded;
-          out.addAll(generator.imageRaster(resized, align: PosAlign.center));
+        if (decoded == null) continue;
+        // Remove the blank PDF page margins before sending pixels to ESC/POS.
+        var minX = decoded.width, minY = decoded.height, maxX = -1, maxY = -1;
+        for (var y = 0; y < decoded.height; y += 2) {
+          for (var x = 0; x < decoded.width; x += 2) {
+            final p = decoded.getPixel(x, y);
+            final luminance = (p.r.toInt() * 299 + p.g.toInt() * 587 + p.b.toInt() * 114) ~/ 1000;
+            if (luminance < 247) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
         }
+        if (maxX < minX || maxY < minY) continue;
+        minX = (minX - 3).clamp(0, decoded.width - 1).toInt();
+        minY = (minY - 3).clamp(0, decoded.height - 1).toInt();
+        maxX = (maxX + 3).clamp(0, decoded.width - 1).toInt();
+        maxY = (maxY + 3).clamp(0, decoded.height - 1).toInt();
+        final cropped = img.copyCrop(decoded, x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1);
+        final resized = img.copyResize(cropped, width: maxWidth, interpolation: img.Interpolation.average);
+        // Normalize to a clean monochrome bitmap; avoids dark/solid output on ESC/POS heads.
+        for (var y = 0; y < resized.height; y++) {
+          for (var x = 0; x < resized.width; x++) {
+            final p = resized.getPixel(x, y);
+            final luminance = (p.r.toInt() * 299 + p.g.toInt() * 587 + p.b.toInt() * 114) ~/ 1000;
+            final value = luminance < 176 ? 0 : 255;
+            resized.setPixelRgb(x, y, value, value, value);
+          }
+        }
+        out.addAll(generator.imageRaster(resized, align: PosAlign.center));
       }
-      out.addAll(generator.feed(1));
+      if (out.length <= generator.reset().length) throw Exception('Bill mein printable content nahi mila.');
+      out.addAll(generator.feed(0));
       out.addAll(generator.cut());
       final ok = await PrintBluetoothThermal.writeBytes(out).timeout(const Duration(seconds: 60), onTimeout: () => false);
       if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Print send nahi hua. Printer connection check karein.')));
