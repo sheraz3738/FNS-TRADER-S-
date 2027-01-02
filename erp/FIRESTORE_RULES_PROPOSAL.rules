@@ -1,0 +1,99 @@
+// PROPOSAL ONLY — do not deploy as a replacement for the current rules yet.
+// Merge these matches into the existing rules only after Emulator Suite tests.
+// Existing top-level collection rules must remain intact.
+
+function signedIn() {
+  return request.auth != null;
+}
+
+function platformAdmin() {
+  return signedIn()
+    && request.auth.token.email == 'customer_3343738405@fns.com';
+}
+
+function memberDoc(businessId) {
+  return get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data;
+}
+
+function activeMember(businessId) {
+  return signedIn()
+    && exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid))
+    && memberDoc(businessId).status == 'active';
+}
+
+function hasRole(businessId, roles) {
+  return activeMember(businessId) && memberDoc(businessId).role in roles;
+}
+
+function assignedBranch(businessId, branchId) {
+  return activeMember(businessId)
+    && (memberDoc(businessId).role in ['owner', 'admin']
+      || branchId in memberDoc(businessId).branchIds);
+}
+
+function validTenantFields(businessId, branchId) {
+  return request.resource.data.businessId == businessId
+    && request.resource.data.branchId == branchId;
+}
+
+match /businesses/{businessId} {
+  // First business and memberships can only be provisioned by trusted platform admin.
+  allow create: if platformAdmin();
+  allow read: if platformAdmin() || activeMember(businessId);
+  allow update: if platformAdmin()
+    || (hasRole(businessId, ['owner'])
+      && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['name', 'businessType', 'updatedAt']));
+  allow delete: if false;
+
+  match /members/{uid} {
+    allow read: if platformAdmin()
+      || (signedIn() && request.auth.uid == uid && activeMember(businessId));
+    allow create, update, delete: if platformAdmin();
+  }
+
+  match /branches/{branchId} {
+    allow read: if platformAdmin() || assignedBranch(businessId, branchId);
+    allow create, update: if platformAdmin() || hasRole(businessId, ['owner', 'admin']);
+    allow delete: if false;
+
+    match /{collection}/{recordId} {
+      allow read: if platformAdmin()
+        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
+          && assignedBranch(businessId, branchId));
+
+      allow create: if platformAdmin()
+        || (collection in ['sales', 'purchases', 'expenses', 'cashbook']
+          && assignedBranch(businessId, branchId)
+          && validTenantFields(businessId, branchId)
+          && request.resource.data.createdBy == request.auth.uid);
+
+      allow update: if platformAdmin()
+        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
+          && hasRole(businessId, ['owner', 'admin', 'manager'])
+          && assignedBranch(businessId, branchId)
+          && resource.data.businessId == businessId
+          && resource.data.branchId == branchId
+          && request.resource.data.businessId == businessId
+          && request.resource.data.branchId == branchId);
+
+      allow delete: if platformAdmin()
+        || (collection in ['stock', 'sales', 'purchases', 'expenses', 'cashbook']
+          && hasRole(businessId, ['owner', 'admin'])
+          && assignedBranch(businessId, branchId));
+    }
+  }
+
+  match /{collection}/{recordId} {
+    allow read: if platformAdmin()
+      || (collection in ['products', 'suppliers', 'customers', 'auditLogs']
+        && activeMember(businessId));
+    allow create, update: if platformAdmin()
+      || (collection in ['products', 'suppliers', 'customers']
+        && hasRole(businessId, ['owner', 'admin', 'manager'])
+        && request.resource.data.businessId == businessId);
+    allow delete: if platformAdmin()
+      || (collection in ['products', 'suppliers', 'customers']
+        && hasRole(businessId, ['owner', 'admin']));
+  }
+}

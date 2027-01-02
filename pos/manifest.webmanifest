@@ -1,0 +1,14 @@
+{
+  "name": "FNS TRADER'S POS",
+  "short_name": "FNS POS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8f5",
+  "theme_color": "#087a4b",
+  "description": "FNS TRADER'S point of sale and inventory app",
+  "icons": [
+    {"src": "../fns_logo.webp", "sizes": "192x192", "type": "image/webp", "purpose": "any"},
+    {"src": "../fns_logo.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any"}
+  ]
+}
