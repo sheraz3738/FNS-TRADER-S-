@@ -542,6 +542,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final footerNote = (business['footerNote'] ?? 'Please keep this bill for your records and any expiry-related claim.').toString();
     late final int invoiceNumber;
     final items = cart.entries.map((e){ final rate=e.value['price'] as int; final qty=e.value['qty'] as int; final perItemDiscount=((e.value['itemDiscount'] ?? 0) as num).toInt(); final lineAmount=(rate-perItemDiscount)*qty; return {'productId':e.key,'name':e.value['name'],'retailPrice':(e.value['retailPrice'] ?? rate) as int,'purchaseRate':(e.value['purchaseRate'] ?? 0) as int,'tpAmount':(e.value['purchaseTpAmount'] ?? e.value['tpAmount'] ?? 0) as int,'price':rate,'qty':qty,'itemDiscount':perItemDiscount,'discountAmount':perItemDiscount*qty,'amount':lineAmount,'taxAmount':0}; }).toList();
+    var invoiceSaved = false;
     try {
       final invoiceCounter = FirebaseFirestore.instance.collection('counters').doc('invoices');
       invoiceNumber = await FirebaseFirestore.instance.runTransaction<int>((transaction) async {
@@ -556,6 +557,10 @@ class _AdminScreenState extends State<AdminScreen> {
         'items':items,'subtotal':subtotal,'itemDiscountTotal':itemDiscountTotal,'discount':int.tryParse(discount.text) ?? 0,'total':finalTotal,
         'createdAt':FieldValue.serverTimestamp(),
       });
+      // The invoice is safely stored in Firestore. Clear the cart now, independently
+      // of printer availability, so a failed print cannot create a duplicate invoice.
+      invoiceSaved = true;
+      if (mounted) setState(() => cart.clear());
       Uint8List? logoBytes;
       try {
            if (logoUrl.isNotEmpty) {
@@ -630,9 +635,11 @@ class _AdminScreenState extends State<AdminScreen> {
         await Printing.layoutPdf(onLayout: (_) async => invoicePdfBytes);
         printSucceeded = true;
       }
-      if (mounted && printSucceeded) setState(()=>cart.clear());
+      if (mounted && !printSucceeded) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Invoice save ho gaya, lekin print nahi hua. Invoice list se dobara print karein.')));
+      }
     } catch(e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Invoice/print error: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(invoiceSaved ? 'Invoice save ho gaya, lekin print error: $e' : 'Invoice save error: $e')));
     } finally { if (mounted) setState(()=>busy=false); }
   }
 
