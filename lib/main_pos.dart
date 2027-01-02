@@ -140,10 +140,17 @@ class _PosWebsiteScreenState extends State<PosWebsiteScreen> with WidgetsBinding
       final prefs = await SharedPreferences.getInstance();
       final mac = prefs.getString('fns_pos_printer_mac');
       savedPrinterMac = mac; savedPrinterName = prefs.getString('fns_pos_printer_name');
-      if (mac == null || mac.isEmpty || !await PrintBluetoothThermal.bluetoothEnabled) return;
+      if (mac == null || mac.isEmpty) return;
+      // Android 12+ requires BLUETOOTH_CONNECT before querying Bluetooth state.
       final connectPermission = await Permission.bluetoothConnect.request();
       if (!connectPermission.isGranted) {
+        printerConnected = false;
         if (mounted) await _sendToPage({'connected': false, 'message': 'Nearby devices permission allow karein, phir printer reconnect karein.'});
+        return;
+      }
+      if (!await PrintBluetoothThermal.bluetoothEnabled) {
+        printerConnected = false;
+        if (mounted) await _sendToPage({'connected': false, 'message': 'Mobile Bluetooth ON karein, phir printer reconnect karein.'});
         return;
       }
       var connected = await PrintBluetoothThermal.connectionStatus;
