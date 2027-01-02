@@ -8,7 +8,6 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 void main() => runApp(const FnsPdfApp());
 
@@ -337,17 +336,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           ));
         }
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        return SfPdfViewer.memory(
-          snapshot.data!,
-          canShowScrollHead: true,
-          canShowScrollStatus: true,
-          onDocumentLoadFailed: (details) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('PDF viewer error: ${details.description}')),
-              );
-            }
-          },
+        return PdfPreview(
+          build: (_) async => snapshot.data!,
+          canChangePageFormat: false,
+          canChangeOrientation: false,
+          allowPrinting: false,
+          allowSharing: false,
+          useActions: false,
+          pdfFileName: widget.file.uri.pathSegments.isEmpty
+              ? 'document.pdf'
+              : widget.file.uri.pathSegments.last,
         );
       },
     ),

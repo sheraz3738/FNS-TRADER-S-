@@ -982,6 +982,28 @@ class _AdminScreenState extends State<AdminScreen> {
     Text('Net Amount: Rs. $finalTotal',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:Colors.red)),
     const SizedBox(height:12),FilledButton.icon(onPressed:busy?null:()=>checkout(false),icon:const Icon(Icons.print),label:Text(busy?'Please wait...':'Save & Print A4')),
     OutlinedButton.icon(onPressed:busy?null:()=>checkout(true),icon:const Icon(Icons.receipt_long),label:const Text('Save & Print Thermal 80mm')),
+    const SizedBox(height:16),
+    const Divider(),
+    const Text('THERMAL PREVIEW / PDF DOWNLOAD',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+    const Text('Latest saved bill ke liye preview aur PDF download yahan se karein.'),
+    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:FirebaseFirestore.instance.collection('invoices').orderBy('createdAt',descending:true).limit(50).snapshots(),
+      builder:(context,snap){
+        if(snap.hasError)return Text('Invoice load error: ${snap.error}');
+        if(!snap.hasData)return const Padding(padding:EdgeInsets.all(8),child:LinearProgressIndicator());
+        final docs=snap.data!.docs.where((d)=>d.data()['recordType']!='ledgerPayment').toList();
+        if(docs.isEmpty)return const Text('Pehle bill save karein; phir yahan thermal options nazar aayenge.');
+        final latest=docs.first.data();
+        return Wrap(spacing:8,runSpacing:8,children:[
+          OutlinedButton.icon(
+            onPressed:busy?null:()=>reprintInvoice(latest,thermal:true,previewOnly:true),
+            icon:const Icon(Icons.preview),label:const Text('Preview 80mm')),
+          OutlinedButton.icon(
+            onPressed:busy?null:()=>reprintInvoice(latest,thermal:true,downloadOnly:true),
+            icon:const Icon(Icons.download),label:const Text('Download 80mm PDF')),
+        ]);
+      },
+    ),
   ]);
 
   Future<void> printCustomerOrderThermal({
