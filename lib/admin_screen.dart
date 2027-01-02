@@ -116,7 +116,18 @@ class _AdminScreenState extends State<AdminScreen> {
       final paired = await PrintBluetoothThermal.pairedBluetooths.timeout(const Duration(seconds: 12));
       if (paired.isEmpty) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Bluetooth Settings mein Bluetooth Printer ko pair karein.'))); return; }
       BluetoothInfo? selected;
-      for (final d in paired) { if (d.name.trim().toLowerCase() == 'bluetooth printer') { selected = d; break; } }
+      // Prefer the previously saved printer so Admin reconnects to the same device.
+      final savedMac = selectedPrinterMac?.trim().toUpperCase();
+      if (savedMac != null && savedMac.isNotEmpty) {
+        for (final d in paired) {
+          if (d.macAdress.trim().toUpperCase() == savedMac) { selected = d; break; }
+        }
+      }
+      if (selected == null) {
+        for (final d in paired) {
+          if (d.name.trim().toLowerCase() == 'bluetooth printer') { selected = d; break; }
+        }
+      }
       if (selected == null && paired.length == 1) selected = paired.first;
       if (selected == null) {
         selected = await showDialog<BluetoothInfo>(context: context, builder: (ctx) => AlertDialog(
